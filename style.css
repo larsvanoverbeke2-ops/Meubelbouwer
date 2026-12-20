@@ -20,7 +20,7 @@ h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:0 0 6px}h3{font-size:
 #velden .vink{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
 #velden input:not([type=checkbox]),select{width:100%;padding:6px 8px;border:1px solid var(--lijn);border-radius:8px;background:#fff;color:var(--ink)}
 #letop p{margin:12px 0 0;padding:8px 10px;background:#fdf3e1;border-radius:8px;font-size:13.5px}
-.knoppen{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.knoppen{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}.knoppen.boven{margin:0 0 12px}.boven button{flex:1;padding:7px 4px;font-size:13px;white-space:nowrap}
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #doek{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#f7f9f8,#dfe6e2)}
 #doek canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}

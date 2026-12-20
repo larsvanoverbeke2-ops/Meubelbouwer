@@ -12,6 +12,7 @@ Open `index.html` in je browser. Er is geen installatie, account of server nodig
 - Bekijk de **zaaglijst** met een indeling op platen van 2440 x 1220 mm.
 - Zie hoeveel **vijzen, beslag en lijm** je nodig hebt.
 - **Afdrukken / PDF** maakt een bouwboekje met een afbeelding per stap.
+- **Nieuw project** begint opnieuw met een gewone boekenkast. Met **Ongedaan maken** krijg je je vorige kast terug, ook nadat je de pagina hebt vernieuwd.
 - **Link kopiëren** bewaart je ontwerp in een link. Je laatste ontwerp blijft ook in je browser staan.
 
 Toetsen: pijl links en rechts voor de vorige en volgende stap, spatie voor afspelen of pauze.

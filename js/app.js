@@ -61,6 +61,15 @@ $('velden').onchange = e => {
   zet({ ...P, delen: P.delen.map((d, j) => j === nr ? { ...d, [i.name]: v } : d) });
 };
 
+/* ---- nieuw project: de vorige kast blijft bewaard tot je ze terugzet of weer opnieuw begint ---- */
+let vorige = null; try { vorige = JSON.parse(localStorage.getItem('meubelbouwer-vorige')); } catch (e) { }
+const leeg = () => JSON.stringify(P) === JSON.stringify(schoonGeheel(geheelStd('boekenkast')).P);
+function bewaarVorige(q) { vorige = q; $('terug').hidden = !q; try { q ? localStorage.setItem('meubelbouwer-vorige', JSON.stringify(q)) : localStorage.removeItem('meubelbouwer-vorige'); } catch (e) { } }
+function begin(q) { nr = 0; tab = 'stap'; x = o = oDoel = 0; zet(q); if (klaar3D) Scene3D.richt(0); }
+$('nieuw').onclick = () => { if (!leeg()) bewaarVorige(P); begin(geheelStd('boekenkast')); };
+$('terug').onclick = () => { if (!vorige) return; const q = vorige; bewaarVorige(leeg() ? null : P); begin(q); };
+$('terug').hidden = !vorige;
+
 /* ---- speler ---- */
 function ga(s, begin = false) { stap = Math.max(0, Math.min(K.stappen.length, s)); t = begin ? 0 : 1; if (stap) { x = 0; o = oDoel = 0; } if (opt.volg && klaar3D) Scene3D.richt(stap); knoppen(); opties(); inhoud(); }
 function knoppen() {
