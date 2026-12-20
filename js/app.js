@@ -10,8 +10,8 @@ try { opt.maten = localStorage.getItem('meubelbouwer-maten') !== 'nee'; } catch 
 /* ---- bewaren: in de browser en in de link ---- */
 const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'wb', 'wv', 'wz'];
 let nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
-const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f'));
-function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } return d; }
+const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f')) + (d.schot ? 's' : '');
+function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)(s?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } if (m[4]) d.schot = true; return d; }
 function lees() {
   try {
     if (location.hash.length > 3) {
@@ -43,7 +43,8 @@ function toonVelden() {
   $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === d.model ? 'aan' : ''}" aria-pressed="${k === d.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('');
   const num = (k, t, v, [a, b], s = 10) => `<label>${t}<input type="number" name="${k}" value="${v}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
   const kies = (k, t, op, c = '') => `<label class="${c}">${t}<select name="${k}">${op.map(([v, q]) => `<option value="${v}"${String(v) === String(P[k]) ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`;
-  $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', 'Aantal lades', d.lades, LIMP.lades, 1)) +
+  $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', d.schot ? 'Lades per rij' : 'Aantal lades', d.lades, LIMP.lades, 1)) +
+    (P.B / n > MODELLEN[d.model].enkel ? `<label class="vink breed"><input type="checkbox" name="schot"${d.schot ? ' checked' : ''}>${d.lades === undefined ? 'Tussenschot in het midden' : 'Tussenschot (2 rijen lades)'}</label>` : '') +
     '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', P.wb ? 'Hoogte zonder blad' : 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
     num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
     '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
