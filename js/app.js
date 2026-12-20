@@ -3,7 +3,7 @@
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let P, K, stap = 0, t = 1, speelt = false, tab = 'stap', x = 0, o = 0, oDoel = 0, klaar3D = true;
+let P, K, stap = 0, t = 1, speelt = false, tab = 'stap', x = 0, klaar3D = true;
 const opt = { schim: false, volg: true, maten: true };
 try { opt.maten = localStorage.getItem('meubelbouwer-maten') !== 'nee'; } catch (e) { }
 
@@ -46,7 +46,7 @@ function toonVelden() {
   $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', d.schot ? 'Lades per rij' : 'Aantal lades', d.lades, LIMP.lades, 1)) +
     (P.B / n > MODELLEN[d.model].enkel ? `<label class="vink breed"><input type="checkbox" name="schot"${d.schot ? ' checked' : ''}>${d.lades === undefined ? 'Tussenschot in het midden' : 'Tussenschot (2 rijen lades)'}</label>` : '') +
     '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', P.wb ? 'Hoogte zonder blad' : 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
-    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + (P.delen.some(x => x.model === 'ladekast') ? kies('lb', 'Ladebodem', BODEM.map(v => [v, v ? v + ' mm' : 'Automatisch'])) : '') + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
+    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + (P.delen.some(x => x.model === 'ladekast') ? kies('lb', 'Ladebodem', BODEM.map(v => [v, v ? v + ' mm' : 'Auto'])) : '') + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
     '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
   if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
@@ -68,14 +68,14 @@ $('velden').onchange = e => {
 let vorige = null; try { vorige = JSON.parse(localStorage.getItem('meubelbouwer-vorige')); } catch (e) { }
 const leeg = () => JSON.stringify(P) === JSON.stringify(schoonGeheel(geheelStd('boekenkast')).P);
 function bewaarVorige(q) { vorige = q; $('terug').hidden = !q; try { q ? localStorage.setItem('meubelbouwer-vorige', JSON.stringify(q)) : localStorage.removeItem('meubelbouwer-vorige'); } catch (e) { } }
-function begin(q) { nr = 0; tab = 'stap'; x = o = oDoel = 0; zet(q); if (klaar3D) Scene3D.richt(0); }
+function begin(q) { nr = 0; tab = 'stap'; x = 0; if (klaar3D) Scene3D.sluit(); zet(q); if (klaar3D) Scene3D.richt(0); }
 let meldTijd; const meld = s => { $('melding').textContent = s; clearTimeout(meldTijd); meldTijd = setTimeout(() => $('melding').textContent = '', 7000); };
 $('nieuw').onclick = () => { const al = leeg(); if (!al) bewaarVorige(P); begin(geheelStd('boekenkast')); meld(al ? 'Dit is al een nieuw project. Kies hieronder een model en vul je maten in.' : 'Nieuw project gestart. Je vorige kast krijg je terug met Ongedaan maken.'); };
 $('terug').onclick = () => { if (!vorige) return; const q = vorige; bewaarVorige(leeg() ? null : P); begin(q); meld('Je vorige kast staat terug.'); };
 $('terug').hidden = !vorige;
 
 /* ---- speler ---- */
-function ga(s, begin = false) { stap = Math.max(0, Math.min(K.stappen.length, s)); t = begin ? 0 : 1; if (stap) { x = 0; o = oDoel = 0; } if (opt.volg && klaar3D) Scene3D.richt(stap); knoppen(); opties(); inhoud(); }
+function ga(s, begin = false) { stap = Math.max(0, Math.min(K.stappen.length, s)); t = begin ? 0 : 1; if (stap) { x = 0; if (klaar3D) Scene3D.sluit(); } if (opt.volg && klaar3D) Scene3D.richt(stap); knoppen(); opties(); inhoud(); }
 function knoppen() {
   $('speel').textContent = speelt ? 'Pauze' : stap && (stap < K.stappen.length || t < 1) ? 'Verder' : stap ? 'Opnieuw' : 'Bouw de kast';
   $('vorige').disabled = stap === 0; $('volgende').disabled = K && stap === K.stappen.length && t >= 1;
@@ -90,13 +90,13 @@ $('vorige').onclick = () => { speelt = false; ga(stap - 1); };
 addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagName) && e.key === ' ' || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') $('volgende').click(); if (e.key === 'ArrowLeft') $('vorige').click(); if (e.key === ' ') { e.preventDefault(); $('speel').click(); } });
 
 function opties() {
-  const kan = P.delen.some(d => d.model !== 'boekenkast');
-  $('opties').innerHTML = stap === 0 ? `<label>Uit elkaar<input type="range" id="explosie" min="0" max="100" value="${x * 100}"></label>${kan ? `<button id="open">${oDoel ? 'Sluiten' : 'Openen'}</button>` : ''}`
+  const lade = P.delen.some(d => d.model === 'ladekast'), deur = P.delen.some(d => d.model === 'deurkast'), kan = klaar3D && (lade || deur);
+  $('opties').innerHTML = stap === 0 ? `<label>Uit elkaar<input type="range" id="explosie" min="0" max="100" value="${x * 100}"></label>${kan ? `<button id="open">${Scene3D.isOpen() ? 'Alles sluiten' : 'Alles openen'}</button><span class="tip">Klik op een ${[lade && 'lade', deur && 'deur'].filter(Boolean).join(' of ')} om alleen die te openen</span>` : ''}`
     : `<button id="overzicht">Afgewerkte kast</button><label><input type="checkbox" id="maten"${opt.maten ? ' checked' : ''}>Toon maten</label><label><input type="checkbox" id="volg"${opt.volg ? ' checked' : ''}>Camera beweegt mee</label><label><input type="checkbox" id="schim"${opt.schim ? ' checked' : ''}>Toon wat nog komt</label>`;
 }
 $('opties').oninput = e => { if (e.target.id === 'explosie') { const v = e.target.value / 100; if (v > 0 !== x > 0) Scene3D.richt(0, false, v > 0 ? 2 : 0); x = v; } };
 $('opties').onchange = e => { if (e.target.id === 'volg') { opt.volg = e.target.checked; if (opt.volg) Scene3D.richt(stap); } if (e.target.id === 'maten') { opt.maten = e.target.checked; try { localStorage.setItem('meubelbouwer-maten', opt.maten ? 'ja' : 'nee'); } catch (e) { } } if (e.target.id === 'schim') opt.schim = e.target.checked; };
-$('opties').onclick = e => { if (e.target.id === 'open') { oDoel = oDoel ? 0 : 1; opties(); } if (e.target.id === 'overzicht') { speelt = false; ga(0); } };
+$('opties').onclick = e => { if (e.target.id === 'open') { Scene3D.allesOpen(!Scene3D.isOpen()); opties(); } if (e.target.id === 'overzicht') { speelt = false; ga(0); } };
 
 /* ---- lijsten ---- */
 const telPer = a => { const r = {}; a.forEach(v => r[v] = (r[v] || 0) + 1); return Object.entries(r); };
@@ -145,11 +145,10 @@ function lus(n) {
     else if (een || stap === K.stappen.length) { speelt = false; knoppen(); }
     else if ((wacht += dt * $('snel').value) > 1) { wacht = 0; ga(stap + 1, true); }
   } else wacht = 0;
-  o += (oDoel - o) * (1 - Math.exp(-dt * 5));
   document.querySelectorAll('#balk b').forEach((b, i) => b.style.width = (i + 1 < stap ? 100 : i + 1 === stap ? t * 100 : 0) + '%');
-  if (klaar3D) { const f = stap ? (t > .64 ? 1 : 0) : 0; if (speelt && opt.volg && f !== faseNu && Scene3D.heeft2(stap)) Scene3D.richt(stap, false, f); faseNu = f; Scene3D.pose(stap, t, { x, o, schim: opt.schim, maat: opt.maten }); Scene3D.camera(dt); Scene3D.teken(true); }
+  if (klaar3D) { const f = stap ? (t > .64 ? 1 : 0) : 0; if (speelt && opt.volg && f !== faseNu && Scene3D.heeft2(stap)) Scene3D.richt(stap, false, f); faseNu = f; Scene3D.pose(stap, t, { x, open: true, schim: opt.schim, maat: opt.maten }); Scene3D.camera(dt); Scene3D.teken(true); }
 }
 let wacht = 0, faseNu = 0;
-try { Scene3D.start($('doek'), $('labels')); } catch (e) { klaar3D = false; $('labels').innerHTML = '<p style="padding:20px">De 3D-weergave werkt niet in deze browser. De lijsten en stappen werken wel.</p>'; }
+try { Scene3D.start($('doek'), $('labels')); Scene3D.bijOpenen(() => opties()); } catch (e) { klaar3D = false; $('labels').innerHTML = '<p style="padding:20px">De 3D-weergave werkt niet in deze browser. De lijsten en stappen werken wel.</p>'; }
 zet(lees()); if (klaar3D) Scene3D.richt(0, true);
 requestAnimationFrame(lus);

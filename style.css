@@ -26,7 +26,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #doek canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
 #labels div{position:absolute;left:0;top:0;background:rgba(255,255,255,.94);border:1px solid var(--nu);color:var(--nu);border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600;pointer-events:none;white-space:nowrap;text-align:center;line-height:1.25}
 #labels div.maat{border-color:var(--acc);color:var(--acc)}#labels small{display:block;font-weight:400;color:var(--ink)}#labels [hidden]{display:none}
-#opties{position:absolute;right:12px;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;pointer-events:none}#opties>*{pointer-events:auto;padding:5px 10px;font-size:13.5px}
+#opties{position:absolute;right:12px;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;pointer-events:none}#opties .tip{order:9;flex-basis:100%;text-align:right;color:var(--mut);padding:0 2px!important;pointer-events:none!important}#opties>*{pointer-events:auto;padding:5px 10px;font-size:13.5px}
 #opties label{background:rgba(255,255,255,.92);border:1px solid var(--lijn);border-radius:8px;padding:5px 10px;font-size:13.5px;display:flex;gap:8px;align-items:center}
 #fout{position:absolute;inset:auto 20% 45%;text-align:center;background:#fff;border:2px solid var(--nu);border-radius:10px;padding:16px;margin:0}
 #speler{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--vlak);border-top:1px solid var(--lijn)}

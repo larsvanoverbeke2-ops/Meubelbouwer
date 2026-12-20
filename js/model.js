@@ -222,7 +222,7 @@ function bouw(Q) {
     }
     stappen.push({ titel: 'Schuif alles dicht en stel af', tekst: ['Controleer of de spleten overal gelijk zijn. Draai een front even los als je het moet verschuiven.'], kijk: [28, 16], fase });
     bakken.flat().forEach(x => x.track.push({ s: st(), off: [0, 0, 0] }));
-    parts.filter(x => x.lade !== undefined).forEach(x => x.schuif = half);
+    parts.filter(x => x.lade !== undefined).forEach(x => { x.schuif = Math.round(L * .85); if (x.naam === 'Ladebodem') x.binnen = `${mm(bw - 2 * t)} x ${mm(L - 2 * t)} x ${mm(bh)}`; });
     hw(`Kogelgeleider ${L} mm (paar)`, na); hw(BESL.naam + ' (geleiders)', na * 12); hw('Greep', na); hw(`Greepvijs M4 x ${Math.ceil((2 * t + 7) / 5) * 5}`, na * 2);
     vijzen.filter(v => v.naam === BESL.naam).forEach(v => v.teltniet = true);
   }
