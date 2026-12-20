@@ -14,7 +14,10 @@ const MODELLEN = {
   ladekast: { naam: 'Ladekast', uitleg: 'Kast met lades op geleiders', def: { B: 800, H: 800, D: 450, p: 60, lades: 4 }, enkel: 1200, lim: { B: [350, 2000], H: [300, 1400], D: [300, 700] } }
 };
 /* maat van de platen die je koopt: PLATEN zijn de keuzes, de eerste is standaard; PLAATLIM begrenst een eigen maat */
-const PLATEN = [[2500, 800], [2500, 600], [2440, 1220], [2500, 1250], [2800, 2070], [3050, 1530], [1220, 610]], PLAATLIM = { pl: [600, 4200], pb: [300, 2100] }, SNEDE = 4;
+/* meubelpanelen uit de doe-het-zelfzaak: lengte en de breedtes die daarbij bestaan; met pm = 1 mengt het zaagplan ze */
+const PANELEN = { 800: [200, 250, 300, 400, 500, 600], 1200: [200, 250, 300, 400, 500, 600], 2500: [200, 300, 400, 500, 600, 800], 3050: [300, 400] }, PANEELDIKTE = 18;
+const PANEEL = Object.entries(PANELEN).flatMap(([l, b]) => b.map(w => [+l, w])).sort((a, b) => a[0] * a[1] - b[0] * b[1]);
+const PLATEN = [[2500, 800], [2500, 600], [2500, 500], [2500, 400], [2500, 300], [2440, 1220], [2500, 1250], [2800, 2070], [3050, 1530], [1220, 610]], PLAATLIM = { pl: [600, 4200], pb: [300, 2100] }, SNEDE = 4;
 const past = (P, a, b) => Math.max(a, b) <= P.pl && Math.min(a, b) <= P.pb;
 const ALG = { t: 18, tb: 6, mat: 'multiplex', pl: PLATEN[0][0], pb: PLATEN[0][1] };
 const DIKTES = [15, 18, 22], RUG = [3, 6, 8];
@@ -39,6 +42,7 @@ function schoon(Q) {
   if (d.verstel === undefined) delete P.verstel; else P.verstel = !!P.verstel;
   P.schot = !!P.schot;
   Object.entries(PLAATLIM).forEach(([k, l]) => klem(k, l)); if (P.pb > P.pl) [P.pl, P.pb] = [P.pb, P.pl];
+  P.pm = P.pl === 2500 && P.pb === 800 && (Q.pm === undefined || +Q.pm) ? 1 : 0;
   return P;
 }
 
@@ -287,21 +291,93 @@ function bouw(Q) {
   return { P, tip, blok, y0, y1, cx, bw1, m2, koppelvijs: FRONT, boor: HOOFD.boor, parts, vijzen, lijm, stappen, let_op, beslag, zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W), tel, gram: Math.ceil(m2 * 180 * 1.2 / 10) * 10, kg, vak: n ? (vakH - n * t) / (n + 1) : null };
 }
 
-/* ---- zaagplan: stroken op platen van pl x pb, zaagsnede 4 mm ---- */
-function zaagplan(zaag, { pl, pb }) {
-  zaag = zaag.filter(z => !z.blad); /* een werkblad koop je apart */
-  const uit = [];
-  [...new Set(zaag.map(z => z.T))].forEach(T => {
-    const st = zaag.filter(z => z.T === T).flatMap(z => Array.from({ length: z.n }, () => ({ naam: z.naam, l: z.L, w: z.W }))).sort((a, b) => b.w - a.w || b.l - a.l), platen = [];
-    st.forEach(s => {
-      for (let i = 0; ; i++) {
-        const q = platen[i] = platen[i] || { T, h: 0, rijen: [], st: [] };
-        let r = q.rijen.find(r => r.h >= s.w && r.x + s.l <= pl);
-        if (!r && q.h + s.w <= pb) { r = { y: q.h, h: s.w, x: 0 }; q.rijen.push(r); q.h += s.w + SNEDE; }
-        if (r) { q.st.push({ ...s, x: r.x, y: r.y }); r.x += s.l + SNEDE; break; }
+/* ---- zaagplan ----
+   Probeert veel indelingen en houdt de beste: de minste vierkante meter plaat, en daarna de minste platen.
+   Elke snede loopt van rand tot rand, zodat je ze met een gewone cirkelzaag of in de winkel kunt zagen. */
+const draaibaar = P => P.mat === 'mdf' || P.kl > 0; /* zonder houtnerf mag een stuk ook dwars op de plaat */
+function zaagplan(zaag, P, beurten = 2000) {
+  const { pl, pb } = P, uit = [], draai = draaibaar(P);
+  let z = 7; const kans = () => (z = z * 16807 % 2147483647) / 2147483647; /* vaste reeks: hetzelfde ontwerp geeft altijd hetzelfde plan */
+  zaag = zaag.filter(q => !q.blad); /* een werkblad koop je apart */
+  /* legt stukken in platen; breed() geeft de breedte van een nieuwe plaat, max = hoogstens zoveel platen */
+  const leg = (st, breed, splits, keus, dwars, max = 1e9) => {
+    const platen = [];
+    for (const s of st) {
+      const l = s.L + SNEDE, w = s.W + SNEDE, standen = dwars && s.L !== s.W ? [[l, w], [w, l]] : [[l, w]]; let best = null;
+      const kijk = (q, i) => { const r = q.vrij[i]; for (const [a, b] of standen) if (a <= r.l && b <= r.w) { const score = keus === 0 ? Math.min(r.l - a, r.w - b) + (r.l * r.w - a * b) / 1e5 : keus === 1 ? r.l * r.w - a * b : keus === 2 ? r.w - b + (r.l - a) / 1e4 : platen.indexOf(q) * 1e4 + r.y; if (!best || score < best.score) best = { q, i, a, b, score }; } };
+      platen.forEach(q => q.vrij.forEach((_, i) => kijk(q, i)));
+      if (!best) { if (platen.length >= max) return null; const h = breed(s), q = { pl, pb: h, st: [], vrij: [{ x: 0, y: 0, l: pl + SNEDE, w: h + SNEDE }] }; platen.push(q); kijk(q, 0); if (!best) return null; }
+      const { q, i, a, b } = best, r = q.vrij.splice(i, 1)[0], dl = r.l - a, dw = r.w - b;
+      q.st.push({ naam: s.naam, L: s.L, W: s.W, x: r.x, y: r.y, l: a - SNEDE, w: b - SNEDE });
+      const langs = splits === 0 ? dl * b < dw * a : splits === 1 ? dl > dw : splits === 2;
+      if (langs) q.vrij.push({ x: r.x + a, y: r.y, l: dl, w: b }, { x: r.x, y: r.y + b, l: r.l, w: dw }); else q.vrij.push({ x: r.x + a, y: r.y, l: dl, w: r.w }, { x: r.x, y: r.y + b, l: a, w: dw });
+      q.vrij = q.vrij.filter(v => v.l > 30 && v.w > 30);
+    }
+    return platen;
+  };
+  /* een plaat van l x h zo goed mogelijk vullen; geeft ook terug wat er niet meer bij kon */
+  const vul = (st, l, h, splits, keus, dwars) => {
+    const q = { pl: l, pb: h, st: [], vrij: [{ x: 0, y: 0, l: l + SNEDE, w: h + SNEDE }], op: 0 }, rest = [];
+    for (const s of st) { if (q.vrij.length && plaats(q, s, splits, keus, dwars)) q.op += s.L * s.W; else rest.push(s); }
+    q.rest = rest; return q;
+  };
+  const plaats = (q, s, splits, keus, dwars) => {
+    const l = s.L + SNEDE, w = s.W + SNEDE; let best = null;
+    for (let i = 0; i < q.vrij.length; i++) { const r = q.vrij[i]; for (let k = dwars && l !== w ? 2 : 1; k--;) { const a = k ? w : l, b = k ? l : w; if (a <= r.l && b <= r.w) { const score = keus ? r.l * r.w - a * b : Math.min(r.l - a, r.w - b); if (!best || score < best.score) best = { i, a, b, score }; } } }
+    if (!best) return false;
+    const { i, a, b } = best, r = q.vrij.splice(i, 1)[0], dl = r.l - a, dw = r.w - b;
+    q.st.push({ naam: s.naam, L: s.L, W: s.W, x: r.x, y: r.y, l: a - SNEDE, w: b - SNEDE });
+    const langs = splits === 0 ? dl * b < dw * a : splits === 1 ? dl > dw : splits === 2, v = langs ? [{ x: r.x + a, y: r.y, l: dl, w: b }, { x: r.x, y: r.y + b, l: r.l, w: dw }] : [{ x: r.x + a, y: r.y, l: dl, w: r.w }, { x: r.x, y: r.y + b, l: a, w: dw }];
+    v.forEach(u => { if (u.l > 30 && u.w > 30) q.vrij.push(u); }); return true;
+  };
+  /* mix van maten: haal telkens een paar platen weg en verdeel die stukken opnieuw over de maten die het best gevuld raken */
+  const kost = p => p.reduce((a, q) => a + q.pl * q.pb + 2e4, 0); /* elke plaat telt een beetje mee, anders krijg je te veel kleine */
+  function verfijn(p, beurten) {
+    const vulling = q => q.st.reduce((a, s) => a + s.L * s.W, 0) / q.pl / q.pb;
+    for (let i = 0; i < beurten; i++) {
+      const kies = p.map(q => [vulling(q) + kans() * .6, q]).sort((a, b) => a[0] - b[0]).slice(0, 1 + Math.floor(kans() * 4)).map(v => v[1]), was = kost(kies), nieuw = [];
+      let st = kies.flatMap(q => q.st), som = 0;
+      while (st.length && som < was) {
+        let b = null;
+        for (let k = 0; k < 14; k++) {
+          const f = maten[Math.floor(kans() * 4)], ruis = kans() * .5, [l, h] = PANEEL[Math.floor(kans() * PANEEL.length)];
+          const q = vul(st.map(s => [f(s) * (1 + ruis * kans()), s]).sort((a, b) => b[0] - a[0]).map(v => v[1]), l, h, Math.floor(kans() * 4), k % 2, draai && kans() < .6);
+          q.punt = q.op / (l * h + 2e4) * (.95 + .1 * kans()); if (q.st.length && (!b || q.punt > b.punt)) b = q;
+        }
+        if (!b) continue; nieuw.push(b); st = b.rest; som = kost(nieuw);
       }
-    });
-    uit.push(...platen);
+      if (!st.length && som <= was) p = p.filter(q => !kies.includes(q)).concat(nieuw);
+    }
+    return p;
+  }
+  const maten = [s => s.W * 1e4 + s.L, s => s.L * s.W, s => s.L * 1e4 + s.W, s => s.L + s.W];
+  const volgorde = (st, i) => { const f = maten[i % 4]; return [...st].sort((a, b) => f(b) - f(a)); };
+  [...new Set(zaag.map(q => q.T))].forEach(T => {
+    const st = zaag.filter(q => q.T === T).flatMap(q => Array.from({ length: q.n }, () => q)), som = st.reduce((a, s) => a + s.L * s.W, 0), mix = P.pm && T === PANEELDIKTE ? PANELEN[2500] : [pb];
+    let best = null, prijs = Infinity, nu = null, nuPrijs = Infinity;
+    const vol = q => q.st.reduce((a, s) => a + s.l * s.w, 0) / pl / q.pb;
+    for (let i = 0; i < beurten; i++) {
+      /* eerst 128 vaste manieren, daarna telkens de beste volgorde een beetje veranderen */
+      let w = { rij: 0, splits: (i >> 2) % 4, keus: (i >> 4) % 4, dwars: draai && i >= 64, h: {} };
+      if (i < 128) w.rij = volgorde(st, i % 4);
+      else {
+        w = { ...nu, rij: nu.rij.slice(), h: { ...nu.h } };
+        for (let k = 1 + Math.floor(kans() * 3); k--;) { const a = Math.floor(kans() * st.length), [q] = w.rij.splice(a, 1); w.rij.splice(Math.floor(kans() * st.length), 0, q); }
+        if (kans() < .15) w.splits = Math.floor(kans() * 4); if (kans() < .15) w.keus = Math.floor(kans() * 4); if (draai && kans() < .1) w.dwars = !w.dwars;
+        if (mix.length > 1 && kans() < .4) w.h[Math.floor(kans() * 12)] = mix[Math.floor(kans() * mix.length)];
+      }
+      let nr = 0, p = leg(w.rij, s => { const h = w.h[nr++] || pb; return h >= s.W ? h : pb; }, w.splits, w.keus, w.dwars);
+      if (!p) continue;
+      /* een plaat die niet vol is, kan misschien smaller */
+      if (mix.length > 1) p = p.map(q => { const op = vol(q) * pl * q.pb; for (const h of mix.filter(h => h < q.pb && h * pl >= op)) for (let k = 0; k < 6; k++) { const r = leg(volgorde(q.st, k), () => h, k >> 1, k % 3, draai && k % 2, 1); if (r) return r[0]; } return q; });
+      /* bij evenveel plaat is het beter als de ene plaat vol is en de andere bijna leeg */
+      const echt = p.reduce((a, q) => a + q.pb, 0) + p.length, c = echt - p.reduce((a, q) => a + vol(q) ** 2, 0) / p.length * (mix.length > 1 ? 60 : 300);
+      if (echt < prijs || echt === prijs && c < best.c) { prijs = echt; best = p; best.c = c; }
+      if (c <= nuPrijs || i >= 128 && kans() < .02 && c < nuPrijs + 20) { nuPrijs = c; nu = w; }
+      if (mix.length < 2 && best.length <= Math.ceil(som / pl / pb)) break;
+    }
+    if (mix.length > 1) best = verfijn(best, beurten);
+    uit.push(...best.sort((a, b) => b.pl * b.pb - a.pl * a.pb || b.st.reduce((t, s) => t + s.l * s.w, 0) - a.st.reduce((t, s) => t + s.l * s.w, 0)).map(q => ({ T, pl: q.pl, pb: q.pb, st: q.st })));
   });
   return uit;
 }
@@ -310,7 +386,7 @@ function zaagplan(zaag, { pl, pb }) {
    G = { B (totaal), H, D, p, t, tb, mat, pl, pb, delen: [{ model, planken, verstel, lades }] } */
 const MAXDELEN = 6, KIER = 380;
 const deelStd = m => { const d = MODELLEN[m].def, r = { model: m }; ['planken', 'verstel', 'lades'].forEach(k => { if (d[k] !== undefined) r[k] = d[k]; }); return r; };
-const geheelStd = m => { const s = standaard(m); return { B: s.B, H: s.H, D: s.D, p: s.p, t: s.t, tb: s.tb, mat: s.mat, pl: s.pl, pb: s.pb, wb: 0, wv: 20, wz: 20, lb: 0, gr: 0, lt: 0, ll: 0, kl: 0, delen: [deelStd(m)] }; };
+const geheelStd = m => { const s = standaard(m); return { B: s.B, H: s.H, D: s.D, p: s.p, t: s.t, tb: s.tb, mat: s.mat, pl: s.pl, pb: s.pb, pm: 1, wb: 0, wv: 20, wz: 20, lb: 0, gr: 0, lt: 0, ll: 0, kl: 0, delen: [deelStd(m)] }; };
 function grenzen(delen) {
   const r = {}; ['B', 'H', 'D'].forEach(k => r[k] = [Math.max(...delen.map(d => MODELLEN[d.model].lim[k][0])), Math.min(...delen.map(d => MODELLEN[d.model].lim[k][1]))]); return r;
 }
@@ -330,7 +406,7 @@ function schoonGeheel(Q, aantal) {
   const g = grenzen(delen), w = Math.floor(B / n), klem = (v, [a, b]) => Math.min(b, Math.max(a, Math.round(+v) || a));
   const s = delen.map(d => schoon({ ...Q, ...d, B: w, H: klem(Q.H, g.H), D: klem(Q.D, g.D) }));
   const over = v => v === undefined || v === '' ? 20 : klem(v, OVERSTEEK);
-  const P = { B: w * n, H: s[0].H, D: s[0].D, p: s[0].p, t: s[0].t, tb: s[0].tb, mat: s[0].mat, pl: s[0].pl, pb: s[0].pb, wb: BLAD.includes(+Q.wb) ? +Q.wb : 0, wv: over(Q.wv), wz: over(Q.wz), lb: BODEM.includes(+Q.lb) ? +Q.lb : 0, ...Object.fromEntries(Object.entries(KEUZE).map(([k, l]) => [k, l.includes(+Q[k]) ? +Q[k] : 0])), delen: s.map(x => { const r = { model: x.model }; ['planken', 'verstel', 'lades'].forEach(k => { if (x[k] !== undefined) r[k] = x[k]; }); if (x.schot) r.schot = true; return r; }) };
+  const P = { B: w * n, H: s[0].H, D: s[0].D, p: s[0].p, t: s[0].t, tb: s[0].tb, mat: s[0].mat, pl: s[0].pl, pb: s[0].pb, pm: s[0].pm, wb: BLAD.includes(+Q.wb) ? +Q.wb : 0, wv: over(Q.wv), wz: over(Q.wz), lb: BODEM.includes(+Q.lb) ? +Q.lb : 0, ...Object.fromEntries(Object.entries(KEUZE).map(([k, l]) => [k, l.includes(+Q[k]) ? +Q[k] : 0])), delen: s.map(x => { const r = { model: x.model }; ['planken', 'verstel', 'lades'].forEach(k => { if (x[k] !== undefined) r[k] = x[k]; }); if (x.schot) r.schot = true; return r; }) };
   return { P, info };
 }
 
