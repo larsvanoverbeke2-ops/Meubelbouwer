@@ -19,7 +19,7 @@ h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:0 0 6px}h3{font-size:
 #velden label{display:grid;gap:2px;font-size:13px;color:var(--mut);align-content:end}#velden .breed{grid-column:1/-1}
 #velden .vink{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
 #velden input:not([type=checkbox]),select{width:100%;padding:6px 8px;border:1px solid var(--lijn);border-radius:8px;background:#fff;color:var(--ink)}
-#velden .tip{font-size:13px;background:var(--acc-l);border-radius:8px;padding:8px 10px}#velden .tip button{display:block;width:100%;margin-top:6px;padding:5px 8px;font-size:13px}
+#velden .tip{font-size:13px;background:var(--acc-l);border-radius:8px;padding:8px 10px}#velden .tip p{margin:8px 0 0}#velden .tip button{display:block;width:100%;margin-top:6px;padding:5px 8px;font-size:13px}
 #letop p{margin:12px 0 0;padding:8px 10px;background:#fdf3e1;border-radius:8px;font-size:13.5px}
 .knoppen{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}.knoppen.boven{margin:0 0 12px}#melding{margin:0 0 12px;padding:8px 10px;background:var(--acc-l);border-radius:8px;font-size:13.5px}#melding:empty{display:none}.boven button{flex:1;padding:7px 4px;font-size:13px;white-space:nowrap}
 main{display:flex;flex-direction:column;min-width:0;min-height:0}

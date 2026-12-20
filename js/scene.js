@@ -49,8 +49,8 @@ const Scene3D = (() => {
     K = kast; groep = new T.Group(); scene.add(groep); labels.innerHTML = '';
     mParts = K.parts.map(p => {
       const metaal = p.soort === 'metaal', g = new T.BoxGeometry(...p.size);
-      const m = new T.MeshStandardMaterial({ color: metaal ? 0x8b949b : p.soort === 'blad' ? 0xcbb094 : K.P.mat === 'multiplex' ? 0xffffff : KLEUR[K.P.mat], roughness: metaal ? .35 : .75, metalness: metaal ? .7 : 0, transparent: true });
-      if (!metaal && (K.P.mat === 'multiplex' || p.soort === 'blad')) { m.map = hout; nerfRichting(g, p.size); }
+      const m = new T.MeshStandardMaterial({ color: metaal ? 0x8b949b : p.soort === 'blad' ? 0xcbb094 : K.P.kl ? KLEUREN[K.P.kl][1] : K.P.mat === 'multiplex' ? 0xffffff : KLEUR[K.P.mat], roughness: metaal ? .35 : .75, metalness: metaal ? .7 : 0, transparent: true });
+      if (!metaal && (K.P.mat === 'multiplex' && !K.P.kl || p.soort === 'blad')) { m.map = hout; nerfRichting(g, p.size); }
       if (p.soort === 'rug') m.color.multiplyScalar(.9);
       const mesh = new T.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true;
       const rand = new T.LineSegments(new T.EdgesGeometry(g), new T.LineBasicMaterial({ color: 0x4d3b22, transparent: true, opacity: .55 })); mesh.add(rand);

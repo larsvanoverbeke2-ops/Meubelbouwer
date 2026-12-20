@@ -10,6 +10,8 @@ Open `index.html` in je browser. Er is geen installatie, account of server nodig
 - Maak een **brede kast in delen**: vul de totale breedte in (tot 12 000 mm) en het aantal delen (tot 6). Een deel kan 2000 mm breed zijn, dus 3 delen gaan tot 6000 mm. Is een deel breder dan 1200 mm, dan kun je kiezen voor een tussenschot in het midden. Elk deel is een losse kast met een eigen indeling, die je op het einde aan de andere vijst.
 - Bij lades kiest de app de **dikte van de ladebodem** volgens de breedte (8, 10 of 12 mm). Je kunt ze ook zelf kiezen, van 6 tot 18 mm.
 - Leg er een **werkblad** op (18, 28 of 38 mm) met een oversteek vooraan en opzij. Het loopt door over alle delen.
+- Kies **Ladekast zonder grepen** voor een strakke kast: je opent de lades via een groef van 28 mm boven elk front. Deuren zonder greep krijgen een druksnapper.
+- Maak de lades dieper met **Lengte lades: Maximaal** of een **ladebak van 12 mm**, en kies een **kleur**.
 - **Klik in 3D op een lade of deur** om alleen die te openen of te sluiten. Bij een open lade zie je de binnenmaat.
 - Speel het **stappenplan** af. Met **Toon maten** zie je bij elke stap de maatlijnen in 3D. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
 - Bekijk de **zaaglijst** met een indeling op platen van 2440 x 1220 mm.
