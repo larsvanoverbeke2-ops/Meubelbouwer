@@ -185,6 +185,7 @@ const Scene3D = (() => {
 
   function afstand(extra, B) { const { H, D } = K.P, h = Math.max(H, 500) * 1.12, w = Math.hypot(B, D) * 1.15, f = Math.tan(rad(cam.fov / 2)); return Math.max(h / 2 / f, w / 2 / f / cam.aspect) * extra + D / 2; }
   function richt(s, snel, fase = 0) {
+    if (!K) return; /* nog geen kast die kan */
     const { H } = K.P, st = s ? K.stappen[s - 1] : null, naad = st && s === K.join && fase, een = st && st.kast !== undefined, B = een || naad ? K.w : K.P.B + (st && s === K.join ? KIER * .6 * K.n : 0), dxk = naad ? (1 - K.n / 2) * K.w : een ? K.ox[st.kast] + (s < K.join ? K.kier[st.kast] : 0) : 0, lades = st && mParts.some(q => q.p.track.length && (q.p.stap === s || q.p.track.some(x => x.s === s && x.off[2])));
     const hk = st && (fase && st.kijk2 || st.kijk), z = lades ? K.P.D * .6 : 0, n = { az: st ? hk[0] : 30, el: st ? hk[1] : 16, r: afstand(lades ? 1.75 : naad ? .95 : fase === 2 ? 1.9 : 1.3, B), doel: new T.Vector3(dxk, H * (fase === 2 ? .72 : .48), z) };
     while (n.az - kijk.az > 180) kijk.az += 360; while (n.az - kijk.az < -180) kijk.az -= 360;

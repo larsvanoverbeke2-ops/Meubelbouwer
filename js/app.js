@@ -8,8 +8,8 @@ const opt = { schim: false, volg: true, maten: true };
 try { opt.maten = localStorage.getItem('meubelbouwer-maten') !== 'nee'; } catch (e) { }
 
 /* ---- bewaren: in de browser en in de link ---- */
-const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'wb', 'wv', 'wz', 'lb', 'gr', 'lt', 'll', 'kl'];
-let nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
+const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'pl', 'pb', 'wb', 'wv', 'wz', 'lb', 'gr', 'lt', 'll', 'kl'];
+let eigenPlaat = false, nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
 const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f')) + (d.schot ? 's' : '');
 function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)(s?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } if (m[4]) d.schot = true; return d; }
 function lees() {
@@ -23,6 +23,7 @@ function lees() {
   try { const q = JSON.parse(localStorage.getItem('meubelbouwer')); if (q) return q; } catch (e) { }
   return geheelStd('boekenkast');
 }
+const std = m => ({ ...(m === 'greeploos' ? greeploos() : geheelStd(m)), pl: P.pl, pb: P.pb }); /* nieuw ontwerp, met de platen die je al koos */
 const hash = () => '#' + new URLSearchParams([...VAST.map(k => [k, P[k]]), ['delen', P.delen.map(deelCode).join('.')]]);
 function bewaar() { try { localStorage.setItem('meubelbouwer', JSON.stringify(P)); } catch (e) { } history.replaceState(null, '', hash()); }
 
@@ -38,7 +39,7 @@ function zet(q, aantal) {
 
 /* ---- instellingen ---- */
 function toonVelden() {
-  const d = P.delen[nr], n = P.delen.length, g = grenzen(P.delen), focus = document.activeElement && document.activeElement.name;
+  const d = P.delen[nr], n = P.delen.length, g = grenzen(P.delen), eigen = eigenPlaat || !PLATEN.some(([a, b]) => a === P.pl && b === P.pb), focus = document.activeElement && document.activeElement.name;
   $('delen').innerHTML = n > 1 ? P.delen.map((_, i) => `<button data-nr="${i}" class="${i === nr ? 'aan' : ''}" aria-pressed="${i === nr}">Kast ${i + 1}</button>`).join('') + '<button class="alle" data-alle="1">Maak alle delen zoals kast ' + (nr + 1) + '</button>' : '';
   $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === d.model && !(k === 'ladekast' && P.gr) ? 'aan' : ''}" aria-pressed="${k === d.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('') + `<button data-m="greeploos" class="${d.model === 'ladekast' && P.gr ? 'aan' : ''}">Ladekast zonder grepen<small>Schuine rand als handgreep</small></button>`;
   const num = (k, t, v, [a, b], s = 10) => `<label>${t}<input type="number" name="${k}" value="${v}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
@@ -48,6 +49,7 @@ function toonVelden() {
     '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', P.wb ? 'Hoogte zonder blad' : 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
     num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + (P.delen.some(x => x.model === 'ladekast') ? kies('lb', 'Ladebodem', BODEM.map(v => [v, v ? v + ' mm' : 'Auto'])) + kies('lt', 'Dikte ladebak', [[0, P.t + ' mm'], [12, '12 mm']]) + kies('ll', 'Lengte lades', [[0, 'Als geleider'], [1, 'Maximaal']]) : '') +
     (P.delen.some(x => x.model !== 'boekenkast') ? kies('gr', 'Grepen', [[0, 'Met'], [1, 'Zonder']]) : '') + kies('kl', 'Kleur', KLEUREN.map(([v], i) => [i, v])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
+    '<h3>Platen die je koopt</h3>' + `<label class="breed">Maat van de platen<select name="plaat">${PLATEN.map(([a, b]) => `<option value="${a}x${b}"${!eigen && a === P.pl && b === P.pb ? ' selected' : ''}>${a} x ${b} mm</option>`).join('')}<option value="eigen"${eigen ? ' selected' : ''}>Eigen maat</option></select></label>` + (eigen ? num('pl', 'Lengte plaat (mm)', P.pl, PLAATLIM.pl) + num('pb', 'Breedte plaat (mm)', P.pb, PLAATLIM.pb) : '') +
     '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
   if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
@@ -60,26 +62,27 @@ $('velden').onclick = e => { const b = e.target.closest('[data-diep]'); if (b) z
 $('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); toonTip(); } };
 $('modellen').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m, nu = P.delen[nr].model;
-  if (m === 'greeploos') { if (nu === 'ladekast') return zet({ ...P, gr: 1 }); return zet(P.delen.length === 1 ? greeploos() : { ...P, gr: 1, delen: P.delen.map((d, i) => i === nr ? { ...deelStd('ladekast'), lades: 3 } : d) }); }
+  if (m === 'greeploos') { if (nu === 'ladekast') return zet({ ...P, gr: 1 }); return zet(P.delen.length === 1 ? std('greeploos') : { ...P, gr: 1, delen: P.delen.map((d, i) => i === nr ? { ...deelStd('ladekast'), lades: 3 } : d) }); }
   if (m === nu) { if (m === 'ladekast' && P.gr) zet({ ...P, gr: 0 }); return; }
-  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz, lb: P.lb, gr: P.gr, lt: P.lt, ll: P.ll, kl: P.kl }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
+  if (P.delen.length === 1) zet({ ...std(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz, lb: P.lb, gr: P.gr, lt: P.lt, ll: P.ll, kl: P.kl }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
 };
 $('velden').onsubmit = e => e.preventDefault();
 $('velden').onchange = e => {
   const i = e.target, v = i.type === 'checkbox' ? i.checked : i.value;
   if (i.name === 'aantal') return zet(P, +v || 1);
   if (i.name === 'B' && P.delen.length === 1 && voorstel(+v, P.delen) > 1) { const n = voorstel(+v, P.delen); zet({ ...P, B: v }, n); info = `Ik heb de kast in ${n} delen verdeeld. Kies zelf een ander aantal als je dat liever hebt.`; $('letop').insertAdjacentHTML('afterbegin', `<p>${esc(info)}</p>`); return; }
+  if (i.name === 'plaat') { eigenPlaat = v === 'eigen'; const [pl, pb] = eigenPlaat ? [P.pl, P.pb] : v.split('x'); return zet({ ...P, pl, pb }); }
   if (VAST.includes(i.name)) return zet({ ...P, [i.name]: v });
   zet({ ...P, delen: P.delen.map((d, j) => j === nr ? { ...d, [i.name]: v } : d) });
 };
 
 /* ---- nieuw project: de vorige kast blijft bewaard tot je ze terugzet of weer opnieuw begint ---- */
 let vorige = null; try { vorige = JSON.parse(localStorage.getItem('meubelbouwer-vorige')); } catch (e) { }
-const leeg = () => JSON.stringify(P) === JSON.stringify(schoonGeheel(geheelStd('boekenkast')).P);
+const leeg = () => JSON.stringify(P) === JSON.stringify(schoonGeheel(std('boekenkast')).P);
 function bewaarVorige(q) { vorige = q; $('terug').hidden = !q; try { q ? localStorage.setItem('meubelbouwer-vorige', JSON.stringify(q)) : localStorage.removeItem('meubelbouwer-vorige'); } catch (e) { } }
 function begin(q) { nr = 0; tab = 'stap'; x = 0; if (klaar3D) Scene3D.sluit(); zet(q); if (klaar3D) Scene3D.richt(0); }
 let meldTijd; const meld = s => { $('melding').textContent = s; clearTimeout(meldTijd); meldTijd = setTimeout(() => $('melding').textContent = '', 7000); };
-$('nieuw').onclick = () => { const al = leeg(); if (!al) bewaarVorige(P); begin(geheelStd('boekenkast')); meld(al ? 'Dit is al een nieuw project. Kies hieronder een model en vul je maten in.' : 'Nieuw project gestart. Je vorige kast krijg je terug met Ongedaan maken.'); };
+$('nieuw').onclick = () => { const al = leeg(); if (!al) bewaarVorige(P); begin(std('boekenkast')); meld(al ? 'Dit is al een nieuw project. Kies hieronder een model en vul je maten in.' : 'Nieuw project gestart. Je vorige kast krijg je terug met Ongedaan maken.'); };
 $('terug').onclick = () => { if (!vorige) return; const q = vorige; bewaarVorige(leeg() ? null : P); begin(q); meld('Je vorige kast staat terug.'); };
 $('terug').hidden = !vorige;
 
@@ -116,9 +119,9 @@ function nodig(s) {
 const tabel = (kop, rijen) => `<table><tr>${kop.map((k, i) => `<th${i ? ' class="n"' : ''}>${k}</th>`).join('')}</tr>${rijen.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
 const zaagTabel = () => (P.gr && P.delen.some(d => d.model === 'ladekast') ? '<p class="mut">Zaag de bovenrand van elk ladefront achteraan schuin onder 45 graden. De maat in de lijst is de volle hoogte.</p>' : '') + tabel(['Onderdeel', 'Aantal', 'Maat in mm'], K.zaag.map(z => [esc(z.naam), z.n, z.maat]));
 function platen() {
-  const pl = zaagplan(K.zaag), n = telPer(pl.map(p => mm(p.T)));
-  return `<h3>Platen van 2440 x 1220 mm</h3><p class="mut">${n.map(([d, c]) => `${c} x ${d} mm`).join(', ')}. Dit is een mogelijke indeling met 4 mm zaagsnede. Let op de nerfrichting als je die mooi wilt laten doorlopen.${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>` +
-    pl.map(p => `<svg class="plan" viewBox="-6 -6 2452 1232" role="img" aria-label="Zaagplan plaat ${mm(p.T)} mm"><rect width="2440" height="1220" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${p.st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="#e3c595" stroke="#4d3b22" stroke-width="4"/>${s.w > 70 ? `<text x="${s.x + s.l / 2}" y="${s.y + s.w / 2 + 16}" text-anchor="middle" font-size="${Math.min(46, s.l * 1.75 / (s.naam.length + 10))}" fill="#20302a">${esc(s.naam)} ${mm(s.l)} x ${mm(s.w)}</text>` : ''}`).join('')}</svg><p class="mut">Plaat van ${mm(p.T)} mm</p>`).join('');
+  const pl = zaagplan(K.zaag, P), n = telPer(pl.map(p => mm(p.T)));
+  return `<h3>Platen van ${P.pl} x ${P.pb} mm</h3><p class="mut">${n.map(([d, c]) => `${c} x ${d} mm`).join(', ')}. Dit is een mogelijke indeling met 4 mm zaagsnede. Let op de nerfrichting als je die mooi wilt laten doorlopen.${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>` +
+    pl.map(p => `<svg class="plan" viewBox="-6 -6 ${P.pl + 12} ${P.pb + 12}" role="img" aria-label="Zaagplan plaat ${mm(p.T)} mm"><rect width="${P.pl}" height="${P.pb}" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${p.st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="#e3c595" stroke="#4d3b22" stroke-width="4"/>${s.w > 70 ? `<text x="${s.x + s.l / 2}" y="${s.y + s.w / 2 + 16}" text-anchor="middle" font-size="${Math.min(46, s.l * 1.75 / (s.naam.length + 10))}" fill="#20302a">${esc(s.naam)} ${mm(s.l)} x ${mm(s.w)}</text>` : ''}`).join('')}</svg><p class="mut">Plaat van ${mm(p.T)} mm</p>`).join('');
 }
 const beslagTabel = () => tabel(['Vijzen en beslag', 'Aantal'], [...Object.entries(K.tel), ...Object.entries(K.beslag)].map(([n, c]) => [esc(n), c]));
 const lijmTekst = () => `<h3>Lijm</h3><p>${K.gram ? `Witte houtlijm (D3): ongeveer ${K.gram} gram. Een klein flesje is genoeg.` : 'Geen. Houtlijm hecht niet op de melaminelaag.'}</p><h3>Gereedschap</h3><p>Schroefmachine, ${K.boor}${K.vijzen.some(v => v.pen) ? ', 5 mm boor' : ''}, verzinkboor, lijmklemmen, winkelhaak, rolmeter, waterpas${P.delen.some(d => d.model === 'deurkast') ? ', potboor van 35 mm' : ''} en schuurpapier. Draag een veiligheidsbril, en een stofmasker bij het zagen en schuren.</p>`;

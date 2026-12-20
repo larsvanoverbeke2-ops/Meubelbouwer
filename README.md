@@ -14,7 +14,8 @@ Open `index.html` in je browser. Er is geen installatie, account of server nodig
 - Maak de lades dieper met **Lengte lades: Maximaal** of een **ladebak van 12 mm**, en kies een **kleur**.
 - **Klik in 3D op een lade of deur** om alleen die te openen of te sluiten. Bij een open lade zie je de binnenmaat.
 - Speel het **stappenplan** af. Met **Toon maten** zie je bij elke stap de maatlijnen in 3D. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
-- Bekijk de **zaaglijst** met een indeling op platen van 2440 x 1220 mm.
+- Kies de **maat van de platen** die je koopt (standaard 2500 x 800 mm) of vul een eigen maat in. Past de rug niet op een plaat, dan krijgt hij een naad op een vaste plank of een achterlat. Past een ander onderdeel niet, dan zegt de app wat je kunt aanpassen.
+- Bekijk de **zaaglijst** met een indeling op die platen.
 - Zie hoeveel **vijzen, beslag en lijm** je nodig hebt.
 - **Afdrukken / PDF** maakt een bouwboekje met een afbeelding per stap.
 - **Nieuw project** begint opnieuw met een gewone boekenkast. Met **Ongedaan maken** krijg je je vorige kast terug, ook nadat je de pagina hebt vernieuwd.
