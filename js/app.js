@@ -56,6 +56,7 @@ $('velden').onsubmit = e => e.preventDefault();
 $('velden').onchange = e => {
   const i = e.target, v = i.type === 'checkbox' ? i.checked : i.value;
   if (i.name === 'aantal') return zet(P, +v || 1);
+  if (i.name === 'B' && P.delen.length === 1 && voorstel(+v, P.delen) > 1) { const n = voorstel(+v, P.delen); zet({ ...P, B: v }, n); info = `Ik heb de kast in ${n} delen verdeeld. Kies zelf een ander aantal als je dat liever hebt.`; $('letop').insertAdjacentHTML('afterbegin', `<p>${esc(info)}</p>`); return; }
   if (VAST.includes(i.name)) return zet({ ...P, [i.name]: v });
   zet({ ...P, delen: P.delen.map((d, j) => j === nr ? { ...d, [i.name]: v } : d) });
 };
