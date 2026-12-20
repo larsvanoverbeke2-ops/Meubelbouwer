@@ -32,7 +32,7 @@ function zet(q, aantal) {
   $('speler').inert = !!n.fout; $('labels').hidden = !!n.fout;
   toonVelden(); bewaar();
   if (n.fout) { $('letop').innerHTML = ''; $('inhoud').innerHTML = `<p>${esc(n.fout)}</p>`; speelt = false; knoppen(); return; }
-  K = n; $('letop').innerHTML = [info, ...K.let_op].filter(Boolean).map(v => `<p>${esc(v)}</p>`).join('');
+  K = n; toonTip(); $('letop').innerHTML = [info, ...K.let_op].filter(Boolean).map(v => `<p>${esc(v)}</p>`).join('');
   speelt = false; if (klaar3D) Scene3D.laad(K); ga(0); maakBalk();
 }
 
@@ -50,7 +50,13 @@ function toonVelden() {
     '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
   if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
-$('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); } };
+function toonTip() { /* geleiders gaan per 50 mm: zeg hoeveel dieper de kast moet zijn voor diepere lades */
+  const q = !$('speler').inert && K && K.tip; if (!q) return;
+  const hoog = grenzen(P.delen).D[1]; if (q.D > hoog) return;
+  $('velden').querySelector('[name=D]').closest('label').insertAdjacentHTML('afterend', `<div class="tip breed">Je lades zijn binnenin ${mm(q.nu)} mm diep. Geleiders gaan per 50 mm, dus pas vanaf een kast van <b>${mm(q.D)} mm</b> diep worden ze ${mm(q.dan)} mm. ${q.reden}<button type="button" data-diep="${Math.ceil(q.D)}">Maak de kast ${Math.ceil(q.D)} mm diep</button></div>`);
+}
+$('velden').onclick = e => { const b = e.target.closest('[data-diep]'); if (b) zet({ ...P, D: +b.dataset.diep }); };
+$('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); toonTip(); } };
 $('modellen').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === P.delen[nr].model) return; const m = b.dataset.m;
   if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz, lb: P.lb }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
