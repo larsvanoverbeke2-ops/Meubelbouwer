@@ -10,6 +10,8 @@ button.prim{background:var(--acc);border-color:var(--acc);color:#fff;font-weight
 aside{background:var(--vlak);overflow:auto;padding:16px}
 #instel{border-right:1px solid var(--lijn)}#info{border-left:1px solid var(--lijn);padding-top:0}
 h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:0 0 6px}h3{font-size:14px;margin:18px 0 6px}
+#delen{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#delen:empty{display:none}#delen button{flex:1;padding:6px 4px;min-width:62px}#delen button.aan{background:var(--acc);border-color:var(--acc);color:#fff}#delen .alle{flex-basis:100%;font-size:13px}
+#velden h3{grid-column:1/-1;margin:6px 0 -4px}
 #modellen{display:grid;gap:6px;margin-bottom:16px}
 #modellen button{text-align:left;display:grid}#modellen small{color:var(--mut)}
 #modellen button.aan{background:var(--acc-l);border-color:var(--acc)}

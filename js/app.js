@@ -7,37 +7,58 @@ let P, K, stap = 0, t = 1, speelt = false, tab = 'stap', x = 0, o = 0, oDoel = 0
 const opt = { schim: false, volg: true };
 
 /* ---- bewaren: in de browser en in de link ---- */
-const SLEUTELS = ['model', 'B', 'H', 'D', 't', 'tb', 'mat', 'p', 'planken', 'verstel', 'lades'];
+const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat'];
+let nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
+const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f'));
+function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } return d; }
 function lees() {
-  try { if (location.hash.length > 3) { const u = new URLSearchParams(location.hash.slice(1)); if (u.get('model')) { const q = Object.fromEntries(u); if (q.verstel !== undefined) q.verstel = q.verstel === 'true'; return schoon(q); } } } catch (e) { }
-  try { const q = JSON.parse(localStorage.getItem('meubelbouwer')); if (q) return schoon(q); } catch (e) { }
-  return standaard('boekenkast');
+  try {
+    if (location.hash.length > 3) {
+      const q = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+      if (q.delen) { const d = q.delen.split('.').map(leesDeel).filter(Boolean); if (d.length) return { ...q, delen: d }; }
+      if (q.model) { if (q.verstel !== undefined) q.verstel = q.verstel === 'true'; return q; }
+    }
+  } catch (e) { }
+  try { const q = JSON.parse(localStorage.getItem('meubelbouwer')); if (q) return q; } catch (e) { }
+  return geheelStd('boekenkast');
 }
-const hash = () => '#' + new URLSearchParams(SLEUTELS.filter(k => P[k] !== undefined).map(k => [k, P[k]]));
+const hash = () => '#' + new URLSearchParams([...VAST.map(k => [k, P[k]]), ['delen', P.delen.map(deelCode).join('.')]]);
 function bewaar() { try { localStorage.setItem('meubelbouwer', JSON.stringify(P)); } catch (e) { } history.replaceState(null, '', hash()); }
 
-function zet(q, velden = true) {
-  P = schoon(q); const n = bouw(P); $('fout').hidden = !n.fout; $('fout').textContent = n.fout || '';
+function zet(q, aantal) {
+  const s = schoonGeheel(q, aantal); P = s.P; info = s.info; nr = Math.min(nr, P.delen.length - 1);
+  const n = bouwGeheel(P); $('fout').hidden = !n.fout; $('fout').textContent = n.fout || '';
   $('speler').inert = !!n.fout; $('labels').hidden = !!n.fout;
-  if (velden) toonVelden(); bewaar();
+  toonVelden(); bewaar();
   if (n.fout) { $('letop').innerHTML = ''; $('inhoud').innerHTML = `<p>${esc(n.fout)}</p>`; speelt = false; knoppen(); return; }
-  K = n; $('letop').innerHTML = K.let_op.map(v => `<p>${esc(v)}</p>`).join('');
-  if (klaar3D) Scene3D.laad(K); ga(0); maakBalk();
+  K = n; $('letop').innerHTML = [info, ...K.let_op].filter(Boolean).map(v => `<p>${esc(v)}</p>`).join('');
+  speelt = false; if (klaar3D) Scene3D.laad(K); ga(0); maakBalk();
 }
 
 /* ---- instellingen ---- */
 function toonVelden() {
-  $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === P.model ? 'aan' : ''}" aria-pressed="${k === P.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('');
-  const l = MODELLEN[P.model].lim, num = (k, n, [a, b], s = 10) => `<label>${n}<input type="number" name="${k}" value="${P[k]}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
-  const kies = (k, n, op, c = '') => `<label class="${c}">${n}<select name="${k}">${op.map(([v, q]) => `<option value="${v}"${String(v) === String(P[k]) ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`;
-  $('velden').innerHTML = num('B', 'Breedte (mm)', l.B) + num('H', 'Hoogte (mm)', l.H) + num('D', P.model === 'boekenkast' ? 'Diepte (mm)' : 'Diepte zonder front', l.D) + num('p', 'Hoogte plint (mm)', LIMP.p) +
-    (P.planken !== undefined ? num('planken', 'Aantal planken', LIMP.planken, 1) : num('lades', 'Aantal lades', LIMP.lades, 1)) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) +
-    kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
-    (P.verstel !== undefined ? `<label class="vink breed"><input type="checkbox" name="verstel"${P.verstel ? ' checked' : ''}>Verstelbare planken</label>` : '');
+  const d = P.delen[nr], n = P.delen.length, g = grenzen(P.delen), focus = document.activeElement && document.activeElement.name;
+  $('delen').innerHTML = n > 1 ? P.delen.map((_, i) => `<button data-nr="${i}" class="${i === nr ? 'aan' : ''}" aria-pressed="${i === nr}">Kast ${i + 1}</button>`).join('') + '<button class="alle" data-alle="1">Maak alle delen zoals kast ' + (nr + 1) + '</button>' : '';
+  $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === d.model ? 'aan' : ''}" aria-pressed="${k === d.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('');
+  const num = (k, t, v, [a, b], s = 10) => `<label>${t}<input type="number" name="${k}" value="${v}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
+  const kies = (k, t, op, c = '') => `<label class="${c}">${t}<select name="${k}">${op.map(([v, q]) => `<option value="${v}"${String(v) === String(P[k]) ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`;
+  $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', 'Aantal lades', d.lades, LIMP.lades, 1)) +
+    '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
+    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed');
+  if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
-$('modellen').onclick = e => { const b = e.target.closest('[data-m]'); if (b && b.dataset.m !== P.model) zet({ ...standaard(b.dataset.m), t: P.t, tb: P.tb, mat: P.mat }); };
+$('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); } };
+$('modellen').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === P.delen[nr].model) return; const m = b.dataset.m;
+  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
+};
 $('velden').onsubmit = e => e.preventDefault();
-$('velden').onchange = e => { const i = e.target; zet({ ...P, [i.name]: i.type === 'checkbox' ? i.checked : i.value }, false); if (i.type === 'number') i.value = P[i.name]; };
+$('velden').onchange = e => {
+  const i = e.target, v = i.type === 'checkbox' ? i.checked : i.value;
+  if (i.name === 'aantal') return zet(P, +v || 1);
+  if (VAST.includes(i.name)) return zet({ ...P, [i.name]: v });
+  zet({ ...P, delen: P.delen.map((d, j) => j === nr ? { ...d, [i.name]: v } : d) });
+};
 
 /* ---- speler ---- */
 function ga(s, begin = false) { stap = Math.max(0, Math.min(K.stappen.length, s)); t = begin ? 0 : 1; if (stap) { x = 0; o = oDoel = 0; } if (opt.volg && klaar3D) Scene3D.richt(stap); knoppen(); opties(); inhoud(); }
@@ -55,7 +76,7 @@ $('vorige').onclick = () => { speelt = false; ga(stap - 1); };
 addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagName) && e.key === ' ' || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') $('volgende').click(); if (e.key === 'ArrowLeft') $('vorige').click(); if (e.key === ' ') { e.preventDefault(); $('speel').click(); } });
 
 function opties() {
-  const kan = P.model !== 'boekenkast';
+  const kan = P.delen.some(d => d.model !== 'boekenkast');
   $('opties').innerHTML = stap === 0 ? `<label>Uit elkaar<input type="range" id="explosie" min="0" max="100" value="${x * 100}"></label>${kan ? `<button id="open">${oDoel ? 'Sluiten' : 'Openen'}</button>` : ''}`
     : `<button id="overzicht">Afgewerkte kast</button><label><input type="checkbox" id="volg"${opt.volg ? ' checked' : ''}>Camera beweegt mee</label><label><input type="checkbox" id="schim"${opt.schim ? ' checked' : ''}>Toon wat nog komt</label>`;
 }
@@ -77,12 +98,12 @@ function platen() {
     pl.map(p => `<svg class="plan" viewBox="-6 -6 2452 1232" role="img" aria-label="Zaagplan plaat ${mm(p.T)} mm"><rect width="2440" height="1220" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${p.st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="#e3c595" stroke="#4d3b22" stroke-width="4"/>${s.w > 70 ? `<text x="${s.x + s.l / 2}" y="${s.y + s.w / 2 + 16}" text-anchor="middle" font-size="${Math.min(46, s.l * 1.75 / (s.naam.length + 10))}" fill="#20302a">${esc(s.naam)} ${mm(s.l)} x ${mm(s.w)}</text>` : ''}`).join('')}</svg><p class="mut">Plaat van ${mm(p.T)} mm</p>`).join('');
 }
 const beslagTabel = () => tabel(['Vijzen en beslag', 'Aantal'], [...Object.entries(K.tel), ...Object.entries(K.beslag)].map(([n, c]) => [esc(n), c]));
-const lijmTekst = () => `<h3>Lijm</h3><p>${K.gram ? `Witte houtlijm (D3): ongeveer ${K.gram} gram. Een klein flesje is genoeg.` : 'Geen. Houtlijm hecht niet op de melaminelaag.'}</p><h3>Gereedschap</h3><p>Schroefmachine, ${K.boor}${K.vijzen.some(v => v.pen) ? ', 5 mm boor' : ''}, verzinkboor, lijmklemmen, winkelhaak, rolmeter, waterpas${P.model === 'deurkast' ? ', potboor van 35 mm' : ''} en schuurpapier. Draag een veiligheidsbril, en een stofmasker bij het zagen en schuren.</p>`;
+const lijmTekst = () => `<h3>Lijm</h3><p>${K.gram ? `Witte houtlijm (D3): ongeveer ${K.gram} gram. Een klein flesje is genoeg.` : 'Geen. Houtlijm hecht niet op de melaminelaag.'}</p><h3>Gereedschap</h3><p>Schroefmachine, ${K.boor}${K.vijzen.some(v => v.pen) ? ', 5 mm boor' : ''}, verzinkboor, lijmklemmen, winkelhaak, rolmeter, waterpas${P.delen.some(d => d.model === 'deurkast') ? ', potboor van 35 mm' : ''} en schuurpapier. Draag een veiligheidsbril, en een stofmasker bij het zagen en schuren.</p>`;
 function inhoud() {
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('aan', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); b.setAttribute('role', 'tab'); });
   let h = '';
   if (tab === 'stap') h = K.stappen.map((s, i) => i + 1 === stap ? `<div class="stap nu"><div class="kop"><span class="nr">${i + 1}</span>${esc(s.titel)}</div><ul>${s.tekst.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${nodig(i + 1) ? `<p class="nodig">${nodig(i + 1)}</p>` : ''}</div>` : `<button class="stap" data-s="${i + 1}"><span class="kop"><span class="nr">${i + 1}</span>${esc(s.titel)}</span></button>`).join('');
-  if (tab === 'zaag') h = `<p class="mut">Zaag alles in een keer, dan zijn gelijke delen ook echt even groot. De kast weegt ongeveer ${Math.round(K.kg)} kg.</p>` + zaagTabel() + platen();
+  if (tab === 'zaag') h = `<p class="mut">Zaag alles in een keer, dan zijn gelijke delen ook echt even groot. Alles samen weegt ongeveer ${Math.round(K.kg)} kg.</p>` + zaagTabel() + platen();
   if (tab === 'mat') h = beslagTabel() + '<p class="mut">Koop ongeveer 10% meer vijzen dan je nodig hebt.</p>' + lijmTekst();
   $('inhoud').innerHTML = h; const nu = $('inhoud').querySelector('.nu'); if (nu && innerWidth > 980) nu.scrollIntoView({ block: 'nearest' });
 }
@@ -94,7 +115,7 @@ $('link').onclick = async () => { bewaar(); try { await navigator.clipboard.writ
 /* ---- afdruk ---- */
 async function maakAfdruk() {
   const f = klaar3D ? Scene3D.fotos() : [];
-  $('afdruk').innerHTML = `<section class="kaft"><h1>${MODELLEN[P.model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.model === 'boekenkast' ? '' : ' zonder front'}.</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}${platen()}</section><h2 class="nieuw">Stappenplan</h2>` +
+  $('afdruk').innerHTML = `<section class="kaft"><h1>${P.delen.length > 1 ? 'Kast in ' + P.delen.length + ' delen,' : MODELLEN[P.delen[0].model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.delen.every(d => d.model === 'boekenkast') ? '' : ' zonder front'}.${P.delen.length > 1 ? ' Van links naar rechts: ' + P.delen.map(d => MODELLEN[d.model].naam.toLowerCase()).join(', ') + `, elk ${K.w} mm breed.` : ''}</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}${platen()}</section><h2 class="nieuw">Stappenplan</h2>` +
     K.stappen.map((s, i) => `<section class="pst"><div>${f[i + 1] ? `<img src="${f[i + 1]}" alt="">` : ''}</div><div><h3>${i + 1}. ${esc(s.titel)}</h3><ul>${s.tekst.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>${nodig(i + 1)}</p></div></section>`).join('');
   await Promise.all([...$('afdruk').querySelectorAll('img')].map(i => i.decode().catch(() => { })));
 }
@@ -105,7 +126,7 @@ let vorig = performance.now();
 function lus(n) {
   const dt = Math.min(.1, (n - vorig) / 1000); vorig = n; requestAnimationFrame(lus); if (!K || document.hidden) return;
   if (speelt) {
-    const a = K.parts.filter(p => p.stap === stap).length, duur = 2.6 + Math.min(4, a * .35) + (K.vijzen.some(v => v.stap === stap) ? 1.6 : 0);
+    const a = K.parts.filter(p => p.stap === stap).length, duur = 2.6 + Math.min(6, a * .35) + (K.vijzen.some(v => v.stap === stap) ? 1.6 : 0);
     if (t < 1) t = Math.min(1, t + dt / duur * $('snel').value);
     else if (een || stap === K.stappen.length) { speelt = false; knoppen(); }
     else if ((wacht += dt * $('snel').value) > 1) { wacht = 0; ga(stap + 1, true); }
