@@ -1,16 +1,18 @@
 <!DOCTYPE html>
+<!-- Verhoog ?v= bij elke wijziging, anders gebruikt de browser soms nog oude bestanden. -->
 <html lang="nl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meubelbouwer</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261220b">
 </head>
 <body>
 <div id="app">
   <aside id="instel">
     <h1>Meubelbouwer</h1>
     <div class="knoppen boven"><button id="nieuw">Nieuw project</button><button id="terug" title="Zet je vorige kast terug" hidden>Ongedaan maken</button></div>
+    <p id="melding" role="status"></p>
     <div id="delen"></div>
     <div id="modellen"></div>
     <form id="velden" autocomplete="off"></form>
@@ -37,8 +39,8 @@
 </div>
 <div id="afdruk"></div>
 <script src="lib/three.min.js"></script>
-<script src="js/model.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/app.js"></script>
+<script src="js/model.js?v=20261220b"></script>
+<script src="js/scene.js?v=20261220b"></script>
+<script src="js/app.js?v=20261220b"></script>
 </body>
 </html>

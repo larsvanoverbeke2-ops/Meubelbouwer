@@ -66,8 +66,9 @@ let vorige = null; try { vorige = JSON.parse(localStorage.getItem('meubelbouwer-
 const leeg = () => JSON.stringify(P) === JSON.stringify(schoonGeheel(geheelStd('boekenkast')).P);
 function bewaarVorige(q) { vorige = q; $('terug').hidden = !q; try { q ? localStorage.setItem('meubelbouwer-vorige', JSON.stringify(q)) : localStorage.removeItem('meubelbouwer-vorige'); } catch (e) { } }
 function begin(q) { nr = 0; tab = 'stap'; x = o = oDoel = 0; zet(q); if (klaar3D) Scene3D.richt(0); }
-$('nieuw').onclick = () => { if (!leeg()) bewaarVorige(P); begin(geheelStd('boekenkast')); };
-$('terug').onclick = () => { if (!vorige) return; const q = vorige; bewaarVorige(leeg() ? null : P); begin(q); };
+let meldTijd; const meld = s => { $('melding').textContent = s; clearTimeout(meldTijd); meldTijd = setTimeout(() => $('melding').textContent = '', 7000); };
+$('nieuw').onclick = () => { const al = leeg(); if (!al) bewaarVorige(P); begin(geheelStd('boekenkast')); meld(al ? 'Dit is al een nieuw project. Kies hieronder een model en vul je maten in.' : 'Nieuw project gestart. Je vorige kast krijg je terug met Ongedaan maken.'); };
+$('terug').onclick = () => { if (!vorige) return; const q = vorige; bewaarVorige(leeg() ? null : P); begin(q); meld('Je vorige kast staat terug.'); };
 $('terug').hidden = !vorige;
 
 /* ---- speler ---- */
