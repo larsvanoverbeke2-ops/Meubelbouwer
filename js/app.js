@@ -8,7 +8,7 @@ const opt = { schim: false, volg: true, maten: true };
 try { opt.maten = localStorage.getItem('meubelbouwer-maten') !== 'nee'; } catch (e) { }
 
 /* ---- bewaren: in de browser en in de link ---- */
-const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'wb', 'wv', 'wz'];
+const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'wb', 'wv', 'wz', 'lb'];
 let nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
 const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f')) + (d.schot ? 's' : '');
 function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)(s?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } if (m[4]) d.schot = true; return d; }
@@ -46,14 +46,14 @@ function toonVelden() {
   $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', d.schot ? 'Lades per rij' : 'Aantal lades', d.lades, LIMP.lades, 1)) +
     (P.B / n > MODELLEN[d.model].enkel ? `<label class="vink breed"><input type="checkbox" name="schot"${d.schot ? ' checked' : ''}>${d.lades === undefined ? 'Tussenschot in het midden' : 'Tussenschot (2 rijen lades)'}</label>` : '') +
     '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', P.wb ? 'Hoogte zonder blad' : 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
-    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
+    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + (P.delen.some(x => x.model === 'ladekast') ? kies('lb', 'Ladebodem', BODEM.map(v => [v, v ? v + ' mm' : 'Automatisch'])) : '') + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
     '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
   if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
 $('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); } };
 $('modellen').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === P.delen[nr].model) return; const m = b.dataset.m;
-  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
+  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz, lb: P.lb }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
 };
 $('velden').onsubmit = e => e.preventDefault();
 $('velden').onchange = e => {
