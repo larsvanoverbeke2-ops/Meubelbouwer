@@ -44,11 +44,16 @@ const Scene3D = (() => {
     return schroefGeo[k] = new T.LatheGeometry(p.map(([x, y]) => new T.Vector2(x, y)), 10);
   }
 
+  function schuinFront([w, h, d], c) { /* front met een schuine bovenrand aan de achterkant, als handgreep */
+    const g = new T.ExtrudeGeometry(new T.Shape([[-d / 2, -h / 2], [d / 2, -h / 2], [d / 2, h / 2 - c], [d / 2 - c, h / 2], [-d / 2, h / 2]].map(p => new T.Vector2(...p))), { depth: w, bevelEnabled: false });
+    g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2); return g;
+  }
+
   function laad(kast) {
     if (groep) { scene.remove(groep); groep.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.dispose()); if (o.geometry && !Object.values(schroefGeo).includes(o.geometry)) o.geometry.dispose(); }); }
     K = kast; groep = new T.Group(); scene.add(groep); labels.innerHTML = '';
     mParts = K.parts.map(p => {
-      const metaal = p.soort === 'metaal', g = new T.BoxGeometry(...p.size);
+      const metaal = p.soort === 'metaal', g = p.schuin ? schuinFront(p.size, p.schuin) : new T.BoxGeometry(...p.size);
       const m = new T.MeshStandardMaterial({ color: metaal ? 0x8b949b : p.soort === 'blad' ? 0xcbb094 : K.P.kl ? KLEUREN[K.P.kl][1] : K.P.mat === 'multiplex' ? 0xffffff : KLEUR[K.P.mat], roughness: metaal ? .35 : .75, metalness: metaal ? .7 : 0, transparent: true });
       if (!metaal && (K.P.mat === 'multiplex' && !K.P.kl || p.soort === 'blad')) { m.map = hout; nerfRichting(g, p.size); }
       if (p.soort === 'rug') m.color.multiplyScalar(.9);

@@ -40,7 +40,7 @@ function zet(q, aantal) {
 function toonVelden() {
   const d = P.delen[nr], n = P.delen.length, g = grenzen(P.delen), focus = document.activeElement && document.activeElement.name;
   $('delen').innerHTML = n > 1 ? P.delen.map((_, i) => `<button data-nr="${i}" class="${i === nr ? 'aan' : ''}" aria-pressed="${i === nr}">Kast ${i + 1}</button>`).join('') + '<button class="alle" data-alle="1">Maak alle delen zoals kast ' + (nr + 1) + '</button>' : '';
-  $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === d.model && !(k === 'ladekast' && P.gr) ? 'aan' : ''}" aria-pressed="${k === d.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('') + `<button data-m="greeploos" class="${d.model === 'ladekast' && P.gr ? 'aan' : ''}">Ladekast zonder grepen<small>Lades openen via een groef</small></button>`;
+  $('modellen').innerHTML = Object.entries(MODELLEN).map(([k, m]) => `<button data-m="${k}" class="${k === d.model && !(k === 'ladekast' && P.gr) ? 'aan' : ''}" aria-pressed="${k === d.model}">${m.naam}<small>${m.uitleg}</small></button>`).join('') + `<button data-m="greeploos" class="${d.model === 'ladekast' && P.gr ? 'aan' : ''}">Ladekast zonder grepen<small>Schuine rand als handgreep</small></button>`;
   const num = (k, t, v, [a, b], s = 10) => `<label>${t}<input type="number" name="${k}" value="${v}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
   const kies = (k, t, op, c = '') => `<label class="${c}">${t}<select name="${k}">${op.map(([v, q]) => `<option value="${v}"${String(v) === String(P[k]) ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`;
   $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', d.schot ? 'Lades per rij' : 'Aantal lades', d.lades, LIMP.lades, 1)) +
@@ -114,7 +114,7 @@ function nodig(s) {
   return [...d, ...v].map(([n, c]) => `${c} x ${esc(n)}`).concat(K.lijm.some(l => l.stap === s) ? ['houtlijm'] : []).join('<br>');
 }
 const tabel = (kop, rijen) => `<table><tr>${kop.map((k, i) => `<th${i ? ' class="n"' : ''}>${k}</th>`).join('')}</tr>${rijen.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
-const zaagTabel = () => tabel(['Onderdeel', 'Aantal', 'Maat in mm'], K.zaag.map(z => [esc(z.naam), z.n, z.maat]));
+const zaagTabel = () => (P.gr && P.delen.some(d => d.model === 'ladekast') ? '<p class="mut">Zaag de bovenrand van elk ladefront achteraan schuin onder 45 graden. De maat in de lijst is de volle hoogte.</p>' : '') + tabel(['Onderdeel', 'Aantal', 'Maat in mm'], K.zaag.map(z => [esc(z.naam), z.n, z.maat]));
 function platen() {
   const pl = zaagplan(K.zaag), n = telPer(pl.map(p => mm(p.T)));
   return `<h3>Platen van 2440 x 1220 mm</h3><p class="mut">${n.map(([d, c]) => `${c} x ${d} mm`).join(', ')}. Dit is een mogelijke indeling met 4 mm zaagsnede. Let op de nerfrichting als je die mooi wilt laten doorlopen.${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>` +
