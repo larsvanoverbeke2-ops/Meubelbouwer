@@ -8,7 +8,8 @@ Open `index.html` in je browser. Er is geen installatie, account of server nodig
 
 - Kies een **boekenkast**, **deurkast** of **ladekast** en vul de afmetingen in.
 - Maak een **brede kast in delen**: vul de totale breedte in (tot 12 000 mm) en het aantal delen (tot 6). Een deel kan 2000 mm breed zijn, dus 3 delen gaan tot 6000 mm. Een breed deel krijgt vanzelf een tussenschot. Elk deel is een losse kast met een eigen indeling, die je op het einde aan de andere vijst.
-- Speel het **stappenplan** af. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
+- Leg er een **werkblad** op (18, 28 of 38 mm) met een oversteek vooraan en opzij. Het loopt door over alle delen.
+- Speel het **stappenplan** af. Met **Toon maten** zie je bij elke stap de maatlijnen in 3D. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
 - Bekijk de **zaaglijst** met een indeling op platen van 2440 x 1220 mm.
 - Zie hoeveel **vijzen, beslag en lijm** je nodig hebt.
 - **Afdrukken / PDF** maakt een bouwboekje met een afbeelding per stap.

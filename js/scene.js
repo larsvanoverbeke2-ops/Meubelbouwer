@@ -3,7 +3,7 @@
 
 const Scene3D = (() => {
   const T = THREE, KLEUR = { multiplex: 0xe3c595, mdf: 0xb8946a, melamine: 0xf2f2ef };
-  let ren, scene, cam, host, K = null, groep, mParts = [], mVijs = [], mLijm = [], diag = [], zon, maten, labels;
+  let ren, scene, cam, host, K = null, groep, mParts = [], mVijs = [], mLijm = [], diag = [], zon, maten, stapMaten, labels;
   const kijk = { az: -35, el: 18, r: 3000, doel: new T.Vector3(0, 500, 0), naar: null };
   const rad = v => v * Math.PI / 180, ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3), deel = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a || 1)));
 
@@ -49,8 +49,8 @@ const Scene3D = (() => {
     K = kast; groep = new T.Group(); scene.add(groep); labels.innerHTML = '';
     mParts = K.parts.map(p => {
       const metaal = p.soort === 'metaal', g = new T.BoxGeometry(...p.size);
-      const m = new T.MeshStandardMaterial({ color: metaal ? 0x8b949b : K.P.mat === 'multiplex' ? 0xffffff : KLEUR[K.P.mat], roughness: metaal ? .35 : .75, metalness: metaal ? .7 : 0, transparent: true });
-      if (!metaal && K.P.mat === 'multiplex') { m.map = hout; nerfRichting(g, p.size); }
+      const m = new T.MeshStandardMaterial({ color: metaal ? 0x8b949b : p.soort === 'blad' ? 0xcbb094 : K.P.mat === 'multiplex' ? 0xffffff : KLEUR[K.P.mat], roughness: metaal ? .35 : .75, metalness: metaal ? .7 : 0, transparent: true });
+      if (!metaal && (K.P.mat === 'multiplex' || p.soort === 'blad')) { m.map = hout; nerfRichting(g, p.size); }
       if (p.soort === 'rug') m.color.multiplyScalar(.9);
       const mesh = new T.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true;
       const rand = new T.LineSegments(new T.EdgesGeometry(g), new T.LineBasicMaterial({ color: 0x4d3b22, transparent: true, opacity: .55 })); mesh.add(rand);
@@ -67,11 +67,33 @@ const Scene3D = (() => {
       const l = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0xd0342c })); l.userData.s = i + 1; groep.add(l); return [l];
     });
     const zk = zon.shadow.camera; zk.right = zk.top = Math.max(2600, K.P.B * .8); zk.left = zk.bottom = -zk.right; zk.updateProjectionMatrix();
-    const { B, H, D } = K.P, zt = D / 2 + 90 + (K.n > 1 ? B * .13 : 0), a = (x, y) => [new T.Vector3(...x), new T.Vector3(...y)];
+    const { B, D, wb } = K.P, H = K.P.H + (wb || 0), zt = D / 2 + 90 + (K.n > 1 ? B * .13 : 0), a = (x, y) => [new T.Vector3(...x), new T.Vector3(...y)];
     const pts = [...a([-B / 2, 0, zt], [B / 2, 0, zt]), ...a([B / 2 + 90, 0, D / 2], [B / 2 + 90, H, D / 2]), ...a([B / 2 + 90, 0, -D / 2], [B / 2 + 90, 0, D / 2])];
     if (K.n > 1) K.ox.forEach(x => pts.push(...a([x - K.w / 2 + 12, 0, D / 2 + 90], [x + K.w / 2 - 12, 0, D / 2 + 90])));
     maten = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0x1f5f4a })); groep.add(maten);
+    stapMaten = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0x1f5f4a, depthTest: false, transparent: true })); stapMaten.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * MAXPUNT), 3).setUsage(T.DynamicDrawUsage));
+    stapMaten.frustumCulled = false; stapMaten.renderOrder = 5; stapMaten.visible = false; stapMaten.userData.txt = []; groep.add(stapMaten);
     maten.userData.txt = [[`${B} mm`, [0, 0, zt]], [`${H} mm`, [B / 2 + 90, H / 2, D / 2]], [`${D} mm`, [B / 2 + 90, 0, 0]], ...(K.n > 1 ? K.ox.map(x => [`${K.w} mm`, [x, 0, D / 2 + 90]]) : [])];
+  }
+
+  /* maatlijnen bij de onderdelen van de huidige stap: lengte, breedte en de hoogte vanaf de vloer */
+  const MAXPUNT = 600;
+  function tekenMaten(aan) {
+    const st = staat && staat.s ? K.stappen[staat.s - 1] : null; stapMaten.visible = !!(aan && st && staat.t > .3 && !st.samen); const txt = stapMaten.userData.txt = []; if (!stapMaten.visible) return;
+    const pts = [], k = Math.min(1.6, Math.max(.35, kijk.r / 3000)), kant = [0, 1, 2].map(i => cam.position.getComponent(i) >= kijk.doel.getComponent(i) ? 1 : -1), gez = new Set(), wp = new T.Vector3();
+    const lijn = (a, b, as, tik, t) => { /* lijn van a naar b met streepjes op de einden */ if (pts.length + 6 > MAXPUNT) return; const u = [0, 0, 0]; u[tik] = 16 * k; const q = (p, s) => p.map((v, i) => v + s * u[i]); pts.push(a, b, q(a, 1), q(a, -1), q(b, 1), q(b, -1)); txt.push([t, a.map((v, i) => (v + b[i]) / 2)]); };
+    staat.nu.forEach(({ p, mesh }) => {
+      const naam = p.naam.replace(/ (links|rechts)$/, ''), sleutel = naam + (p.soort === 'blad' ? p.id : ''); if (!p.maat || gez.has(sleutel) || !mesh.visible || mesh.material.opacity < .9) return; gez.add(sleutel);
+      const c = mesh.getWorldPosition(wp).toArray(), [l, b, d] = [0, 1, 2].sort((i, j) => p.size[j] - p.size[i]);
+      [[l, b], [b, l]].forEach(([as, opzij]) => { const a = [...c]; a[opzij] += kant[opzij] * (p.size[opzij] / 2 + 45 * k); a[d] += kant[d] * p.size[d] / 2; const e = [...a]; a[as] -= p.size[as] / 2; e[as] += p.size[as] / 2; lijn(a, e, as, opzij, `${mm(p.size[as])} mm`); });
+    });
+    /* op welke hoogte komt het? zelfde maat als in de tekst: midden van de plaat, of onderkant bij verstelbare planken */
+    const op = staat.nu.filter(q => /^(Bodem|Vaste plank|Bovenkant|Verstelbare plank|Ladegeleider)$/.test(q.p.naam) && q.mesh.visible && q.mesh.material.opacity >= .9);
+    if (op.length) {
+      const x = (st.kast === undefined ? 0 : K.ox[st.kast] + (staat.s < K.join ? K.kier[st.kast] : 0)) - kant[0] * (K.w / 2 + 70 * k), z = K.P.D / 2, hs = [...new Set(op.map(q => Math.round((q.p.pos[1] - (q.p.naam === 'Verstelbare plank' ? q.p.size[1] / 2 : 0)) * 10) / 10))].sort((a, b) => a - b);
+      pts.push([x, 0, z], [x, hs[hs.length - 1], z], [x - 16 * k, 0, z], [x + 16 * k, 0, z]); hs.forEach(y => { if (pts.length + 2 > MAXPUNT) return; pts.push([x - 16 * k, y, z], [x + 16 * k, y, z]); txt.push([`op ${mm(y)} mm`, [x, y, z]]); });
+    }
+    const at = stapMaten.geometry.attributes.position; pts.forEach((p, i) => at.setXYZ(i, ...p)); at.needsUpdate = true; stapMaten.geometry.setDrawRange(0, pts.length);
   }
 
   /* rustpositie van een onderdeel op stap s, met overgang tijdens die stap */
@@ -86,23 +108,24 @@ const Scene3D = (() => {
   const gat = (o, s, t) => K.join && o.kast !== undefined && s <= K.join ? K.kier[o.kast] * (s < K.join ? 1 : 1 - ease(deel(t, .05, .55))) : 0;
 
   /* s = 0: overzicht (explosie x, openen o); s >= 1: bouwstap met tijd t van 0 tot 1 */
-  function pose(s, t, { x = 0, o = 0, schim = false, afm = true } = {}) {
+  function pose(s, t, { x = 0, o = 0, schim = false, afm = true, maat: toonMaat = false } = {}) {
     const over = s === 0, nu = mParts.filter(q => q.p.stap === s), heeftV = mVijs.some(q => q.v.stap === s && !q.v.eerst), heeftL = mLijm.some(q => q.l.stap === s);
     const a = heeftL ? .2 : .03, b = heeftV ? .68 : 1, e = ease(deel(t, .05, .85)), off = {}, c = [0, K.P.H / 2, 0];
     mParts.forEach(q => {
       const { p, mesh, rand, houder } = q, w = p.scharnier; let i = nu.indexOf(q), dx = [0, 0, 0], op = 1, zicht = true, hoek = 0;
-      if (over) { dx = p.pos.map((v, j) => (j === 1 ? v * .55 : v - c[j]) * x * 1.1); if (p.soort === 'rug' && p.lade === undefined) dx[2] -= 350 * x; if (w || p.naam === 'Ladefront' || p.soort === 'metaal') dx[2] += 450 * x * (p.naam === 'Hoekijzer' ? 0 : 1); if (p.lade !== undefined) dx[2] += (p.schuif || 0) * o * (1 - x) + 300 * x; if (w) hoek = -w.s * -1 * rad(105) * o * (1 - x); }
+      if (over) { dx = p.pos.map((v, j) => (j === 1 ? v * .55 : v - c[j]) * x * 1.1); if (p.soort === 'rug' && p.lade === undefined) dx[2] -= 350 * x; if (w || p.naam === 'Ladefront' || p.soort === 'metaal') dx[2] += 450 * x * (p.naam === 'Hoekijzer' ? 0 : 1); if (p.soort === 'blad') dx[1] += 260 * x; if (p.lade !== undefined) dx[2] += (p.schuif || 0) * o * (1 - x) + 300 * x; if (w) hoek = -w.s * -1 * rad(105) * o * (1 - x); }
       else {
         zicht = p.stap <= s; dx = verschuiving(p, s, e);
         const gx = gat(p, s, t);
         if (i >= 0) { if (p.mee) i = nu.findIndex(z => z.p.id === p.mee); const n = nu.length, st = (b - a) / (n + .6), v = ease(deel(t, a + st * i, a + st * (i + 1.6))); op = Math.min(1, v * 2.5); zicht = v > 0; dx = dx.map((d, j) => d + p.van[j] * 520 * (1 - v)); if (w) hoek = w.s * rad(80) * (1 - v) * .9; }
+        if (zicht && i < 0 && K.stappen[s - 1].doorkijk) op = .2; /* doorkijken naar vijzen en hoekijzers aan de binnenkant */
         if (!zicht && schim) { zicht = true; op = .07; dx = verschuiving(p, 999, 1); }
         dx = [dx[0] + gx, dx[1], dx[2]];
       }
       off[p.id] = dx; mesh.visible = zicht; if (!zicht) return;
       if (w) { houder.position.set(w.x + dx[0], dx[1], w.z + dx[2]); houder.rotation.y = hoek; } else mesh.position.set(p.pos[0] + dx[0], p.pos[1] + dx[1], p.pos[2] + dx[2]);
       mesh.material.opacity = op; mesh.material.depthWrite = op > .5; mesh.castShadow = op > .5;
-      const actief = !over && i >= 0 && op > .5; rand.material.color.set(actief ? 0xd9480f : 0x4d3b22); rand.material.opacity = op < .5 ? .12 : actief ? 1 : .5;
+      const actief = !over && i >= 0 && op > .5; rand.material.color.set(actief ? 0xd9480f : 0x4d3b22); rand.material.opacity = op === .2 ? .4 : op < .5 ? .12 : actief ? 1 : .5;
       mesh.material.emissive.set(actief ? 0x5a2300 : 0); mesh.material.emissiveIntensity = actief ? .45 : 0;
     });
     const vn = mVijs.filter(q => q.v.stap === s);
@@ -116,17 +139,24 @@ const Scene3D = (() => {
     });
     mLijm.forEach(({ l, m }) => { m.visible = !over && l.stap === s && t < .97 && !K.stappen[s - 1].samen; if (!m.visible) return; const d = l.volg ? off[l.volg] : [gat(l, s, t), 0, 0], g = ease(deel(t, 0, .18)); m.position.set(...l.pos.map((z, j) => z + d[j])); const as = l.size.indexOf(Math.max(...l.size)); m.scale.set(1, 1, 1).setComponent(as, Math.max(.01, g)); });
     diag.forEach(l => l.visible = l.userData.s === s && t > .5);
-    maten.visible = over && afm && x === 0; staat = { s, t, over, nu };
+    const st = over ? null : K.stappen[s - 1];
+    const hoog = K.P.H + (over ? K.P.wb || 0 : 0), mp = maten.geometry.attributes.position; /* tijdens het bouwen ligt het werkblad er nog niet op */
+    if (mp.getY(3) !== hoog) { mp.setY(3, hoog); mp.needsUpdate = true; maten.userData.txt[1] = [`${hoog} mm`, [K.P.B / 2 + 90, hoog / 2, K.P.D / 2]]; }
+    maten.visible = over ? afm && x === 0 : toonMaat && st.kast === undefined && s !== K.join && !nu.some(q => q.p.maat) && !st.samen; staat = { s, t, over, nu, toonMaat };
   }
   let staat = null;
 
   function tekenLabels(aan) {
     const L = []; if (aan && staat) {
       if (maten.visible) maten.userData.txt.forEach(([t, p]) => L.push([t, new T.Vector3(...p), 'maat']));
-      if (!staat.over && staat.t > .3) { const gez = new Set(); staat.nu.forEach(q => { if (gez.has(q.p.naam) || q.p.dubbel || q.p.naam === 'Greep' || !q.mesh.visible || q.mesh.material.opacity < .9) return; gez.add(q.p.naam); L.push([q.p.naam.replace(/ (links|rechts)$/, '') + (q.p.maat ? `<small>${q.p.maat} mm</small>` : ''), q.mesh.getWorldPosition(new T.Vector3()), '']); }); }
+      if (stapMaten.visible) stapMaten.userData.txt.forEach(([t, p]) => L.push([t, new T.Vector3(...p), 'maat']));
+      if (!staat.over && staat.t > .3) { const gez = new Set(); staat.nu.forEach(q => { if (gez.has(q.p.naam) || q.p.dubbel || q.p.naam === 'Greep' || !q.mesh.visible || q.mesh.material.opacity < .9) return; gez.add(q.p.naam); L.push([q.p.naam.replace(/ (links|rechts)$/, '') + (q.p.maat && staat.toonMaat ? `<small>${q.p.maat} mm</small>` : ''), q.mesh.getWorldPosition(new T.Vector3()), '']); }); }
     }
     while (labels.children.length < L.length) labels.append(document.createElement('div'));
-    [...labels.children].forEach((e, i) => { if (!L[i]) { e.hidden = true; return; } const v = L[i][1].project(cam); e.hidden = v.z > 1; if (e.dataset.t !== L[i][0]) { e.innerHTML = L[i][0]; e.dataset.t = L[i][0]; } e.className = L[i][2]; e.style.transform = `translate(-50%,-50%) translate(${(v.x + 1) / 2 * host.clientWidth}px,${(1 - v.y) / 2 * host.clientHeight}px)`; });
+    const vak = [], wijk = staat && !staat.over;
+    [...labels.children].forEach((e, i) => { if (!L[i]) { e.hidden = true; return; } const v = L[i][1].project(cam); e.hidden = v.z > 1; if (e.dataset.t !== L[i][0]) { e.innerHTML = L[i][0]; e.dataset.t = L[i][0]; } e.className = L[i][2]; const x = (v.x + 1) / 2 * host.clientWidth; let y = (1 - v.y) / 2 * host.clientHeight;
+      if (wijk && !e.hidden) { /* labels die elkaar raken schuiven uit elkaar */ const w = e.offsetWidth / 2, h = e.offsetHeight / 2, y0 = y, raakt = () => vak.find(q => Math.abs(q[0] - x) < q[2] + w + 2 && Math.abs(q[1] - y) < q[3] + h + 2); let b; for (let k = 0; k < 8 && (b = raakt()); k++) y = b[1] + b[3] + h + 3; if (raakt()) y = y0; vak.push([x, y, w, h]); }
+      e.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`; });
   }
 
   function afstand(extra, B) { const { H, D } = K.P, h = Math.max(H, 500) * 1.12, w = Math.hypot(B, D) * 1.15, f = Math.tan(rad(cam.fov / 2)); return Math.max(h / 2 / f, w / 2 / f / cam.aspect) * extra + D / 2; }
@@ -153,13 +183,13 @@ const Scene3D = (() => {
     el.addEventListener('wheel', e => { e.preventDefault(); kijk.naar = null; kijk.r = Math.min(20000, Math.max(300, kijk.r * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); }, { passive: false });
     el.addEventListener('contextmenu', e => e.preventDefault());
   }
-  const teken = lab => { ren.render(scene, cam); tekenLabels(lab); };
+  const teken = lab => { tekenMaten(staat && staat.toonMaat); ren.render(scene, cam); tekenLabels(lab); };
 
   /* afbeelding van elke stap voor de afdruk */
   function fotos(w = 900, h = 640) {
     const oud = { ...kijk, doel: kijk.doel.clone() }, pr = ren.getPixelRatio(), uit = [];
     ren.setPixelRatio(1); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
-    for (let s = 0; s <= K.stappen.length; s++) { pose(s, .995, { afm: false }); richt(s, true, 1); camera(0); ren.render(scene, cam); uit.push(ren.domElement.toDataURL('image/png')); }
+    for (let s = 0; s <= K.stappen.length; s++) { pose(s, .995, { afm: false }); tekenMaten(false); richt(s, true, 1); camera(0); ren.render(scene, cam); uit.push(ren.domElement.toDataURL('image/png')); }
     Object.assign(kijk, oud); kijk.doel.copy(oud.doel); ren.setPixelRatio(pr); maat(); return uit;
   }
   return { start, laad, heeft2: s => s > 0 && !!K.stappen[s - 1].kijk2, pose, richt, camera, teken, fotos };

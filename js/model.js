@@ -15,6 +15,8 @@ const MODELLEN = {
 };
 const ALG = { t: 18, tb: 6, mat: 'multiplex' };
 const DIKTES = [15, 18, 22], RUG = [3, 6, 8];
+/* werkblad: dikte (0 = geen), oversteek vooraan en opzij; langste stuk dat je gewoonlijk kunt kopen */
+const BLAD = [0, 18, 28, 38], OVERSTEEK = [0, 100], BLADLENGTE = 4100;
 const LIMP = { p: [0, 150], planken: [0, 10], lades: [1, 8] };
 const standaard = m => ({ model: m, ...ALG, ...MODELLEN[m].def });
 
@@ -157,7 +159,7 @@ function bouw(Q) {
 
   /* ---- lades ---- */
   if (P.model === 'ladekast') {
-    const nl = P.lades, na = nl * nv, hf = (H - p) / nl - 3, tl = Math.max(tb, 6), L = [600, 550, 500, 450, 400, 350, 300, 250].find(l => l <= d - 5), bw = bw1 - 26, cl = i => cx[Math.floor(i / nl)];
+    const nl = P.lades, na = nl * nv, hf = (H - p) / nl - 3, tl = Math.max(tb, 6), L = [600, 550, 500, 450, 400, 350, 300, 250].find(l => l <= d - (P.wb ? 12 : 5)), bw = bw1 - 26, cl = i => cx[Math.floor(i / nl)];
     const lo = [], hi = []; for (let i = 0; i < na; i++) { const a = p + 1.5 + (i % nl) * (hf + 3); lo.push(Math.max(a + 15, y0 + 10)); hi.push(Math.min(a + hf - 15, y1 - 10)); }
     const bh = Math.min(220, Math.floor(Math.min(...hi.map((h, i) => h - lo[i])) - tl));
     if (bh < 55) return { P, fout: `${nl} lades passen niet in een kast van ${H} mm hoog. Kies minder lades of een hogere kast.` };
@@ -206,9 +208,12 @@ function bouw(Q) {
   }
 
   fase = 'muur';
-  stap('Zet de kast vast aan de muur', ['Gebruik twee hoekijzers, zodat de kast niet kan kantelen. Dat is zeker nodig als er kinderen in huis zijn of als de kast lades heeft.', 'Kies pluggen en vijzen die bij jouw muur passen.'], [150, 35]);
-  [-1, 1].forEach(s => { deel('Hoekijzer', [40, 3, 40], [s * B * .28, H + 1.5, -D / 2 + 20], { van: [0, 1, 0], soort: 'metaal' }); deel('Hoekijzer', [40, 40, 3], [s * B * .28, H + 23, -D / 2 + 1.5], { van: [0, 1, 0], soort: 'metaal', dubbel: true }); });
-  hw('Hoekijzer 40 x 40 mm', 2); hw('Vijs en plug voor jouw muur', 2); hw('Korte vijs voor het hoekijzer, max. ' + (t - 3) + ' mm', 4);
+  stap('Zet de kast vast aan de muur', ['Gebruik twee hoekijzers, zodat de kast niet kan kantelen. Dat is zeker nodig als er kinderen in huis zijn of als de kast lades heeft.', 'Kies pluggen en vijzen die bij jouw muur passen.', ...(P.wb ? [`Zet de hoekijzers binnenin, onder de bovenkant, want boven komt het werkblad. Vijs door de rug in de muur.${P.model === 'ladekast' ? ' Haal de bovenste lade er even uit.' : ''}`] : [])], P.wb ? [30, 14] : [150, 35]);
+  if (P.wb) {
+    stappen[st() - 1].doorkijk = true; const h = Math.max(10, Math.min(30, (planken.length ? y1 - planken[planken.length - 1] - t / 2 : 99) - 3)), za = -D / 2 + tb;
+    [-1, 1].forEach(s => { deel('Hoekijzer', [30, 3, 30], [s * B * .28, y1 - 1.5, za + 15], { van: [0, 0, 1], soort: 'metaal' }); deel('Hoekijzer', [30, h - 3, 3], [s * B * .28, y1 - 3 - (h - 3) / 2, za + 1.5], { van: [0, 0, 1], soort: 'metaal', dubbel: true }); });
+  } else [-1, 1].forEach(s => { deel('Hoekijzer', [40, 3, 40], [s * B * .28, H + 1.5, -D / 2 + 20], { van: [0, 1, 0], soort: 'metaal' }); deel('Hoekijzer', [40, 40, 3], [s * B * .28, H + 23, -D / 2 + 1.5], { van: [0, 1, 0], soort: 'metaal', dubbel: true }); });
+  hw(P.wb ? 'Hoekijzer 30 x 30 mm' : 'Hoekijzer 40 x 40 mm', 2); hw('Vijs en plug voor jouw muur', 2); hw('Korte vijs voor het hoekijzer, max. ' + (t - 3) + ' mm', 4);
 
   /* ---- lijsten ---- */
   const zaag = {};
@@ -222,12 +227,13 @@ function bouw(Q) {
   if (nv > 1) let_op.push(`Een deel breder dan ${MODELLEN[P.model].enkel} mm krijgt een tussenschot${n ? ' en planken op plankdragers' : P.model === 'ladekast' ? ', met links en rechts een rij lades' : ''}. Zet zo'n breed deel in elkaar in de kamer waar het komt: het is zwaar en past misschien niet door de deur.`);
   if (H / D > 5) let_op.push('De kast is hoog en ondiep. Zet ze zeker vast aan de muur.');
   if (!M.lijm) let_op.push('Gewone houtlijm hecht niet op de melaminelaag. Deze kast wordt daarom enkel met vijzen gemaakt.');
-  return { P, blok, y0, y1, m2, koppelvijs: FRONT, boor: HOOFD.boor, parts, vijzen, lijm, stappen, let_op, beslag, zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W), tel, gram: Math.ceil(m2 * 180 * 1.2 / 10) * 10, kg, vak: n ? (vakH - n * t) / (n + 1) : null };
+  return { P, blok, y0, y1, cx, bw1, m2, koppelvijs: FRONT, boor: HOOFD.boor, parts, vijzen, lijm, stappen, let_op, beslag, zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W), tel, gram: Math.ceil(m2 * 180 * 1.2 / 10) * 10, kg, vak: n ? (vakH - n * t) / (n + 1) : null };
 }
 
 /* ---- zaagplan: stroken op platen van 2440 x 1220, zaagsnede 4 mm ---- */
 const PLAAT = [2440, 1220], SNEDE = 4;
 function zaagplan(zaag) {
+  zaag = zaag.filter(z => !z.blad); /* een werkblad koop je apart */
   const uit = [];
   [...new Set(zaag.map(z => z.T))].forEach(T => {
     const st = zaag.filter(z => z.T === T).flatMap(z => Array.from({ length: z.n }, () => ({ naam: z.naam, l: z.L, w: z.W }))).sort((a, b) => b.w - a.w || b.l - a.l), platen = [];
@@ -248,7 +254,7 @@ function zaagplan(zaag) {
    G = { B (totaal), H, D, p, t, tb, mat, delen: [{ model, planken, verstel, lades }] } */
 const MAXDELEN = 6, KIER = 380;
 const deelStd = m => { const d = MODELLEN[m].def, r = { model: m }; ['planken', 'verstel', 'lades'].forEach(k => { if (d[k] !== undefined) r[k] = d[k]; }); return r; };
-const geheelStd = m => { const s = standaard(m); return { B: s.B, H: s.H, D: s.D, p: s.p, t: s.t, tb: s.tb, mat: s.mat, delen: [deelStd(m)] }; };
+const geheelStd = m => { const s = standaard(m); return { B: s.B, H: s.H, D: s.D, p: s.p, t: s.t, tb: s.tb, mat: s.mat, wb: 0, wv: 20, wz: 20, delen: [deelStd(m)] }; };
 function grenzen(delen) {
   const r = {}; ['B', 'H', 'D'].forEach(k => r[k] = [Math.max(...delen.map(d => MODELLEN[d.model].lim[k][0])), Math.min(...delen.map(d => MODELLEN[d.model].lim[k][1]))]); return r;
 }
@@ -265,7 +271,8 @@ function schoonGeheel(Q, aantal) {
   if (n !== n0) { zet(n); info = n > n0 ? `Een deel kan maximaal ${hi} mm breed zijn. Daarom zijn er ${n} delen.` : `Een deel is minstens ${lo} mm breed. Daarom ${n === 1 ? 'is er 1 deel' : `zijn er ${n} delen`}.`; }
   const g = grenzen(delen), w = Math.floor(B / n), klem = (v, [a, b]) => Math.min(b, Math.max(a, Math.round(+v) || a));
   const s = delen.map(d => schoon({ ...Q, ...d, B: w, H: klem(Q.H, g.H), D: klem(Q.D, g.D) }));
-  const P = { B: w * n, H: s[0].H, D: s[0].D, p: s[0].p, t: s[0].t, tb: s[0].tb, mat: s[0].mat, delen: s.map(x => { const r = { model: x.model }; ['planken', 'verstel', 'lades'].forEach(k => { if (x[k] !== undefined) r[k] = x[k]; }); return r; }) };
+  const over = v => v === undefined || v === '' ? 20 : klem(v, OVERSTEEK);
+  const P = { B: w * n, H: s[0].H, D: s[0].D, p: s[0].p, t: s[0].t, tb: s[0].tb, mat: s[0].mat, wb: BLAD.includes(+Q.wb) ? +Q.wb : 0, wv: over(Q.wv), wz: over(Q.wz), delen: s.map(x => { const r = { model: x.model }; ['planken', 'verstel', 'lades'].forEach(k => { if (x[k] !== undefined) r[k] = x[k]; }); return r; }) };
   return { P, info };
 }
 
@@ -273,7 +280,7 @@ function bouwGeheel(Q) {
   const { P } = schoonGeheel(Q), n = P.delen.length, w = P.B / n, { delen, ...rest } = P;
   const Ks = delen.map(d => bouw({ ...rest, ...d, B: w })), f = Ks.findIndex(k => k.fout);
   if (f >= 0) return { P, fout: (n > 1 ? `Kast ${f + 1}: ` : '') + Ks[f].fout };
-  if (n === 1) return { ...Ks[0], w };
+  if (n === 1) return werkblad({ ...Ks[0], P, w }, Ks, [0]);
   const sleutel = delen.map(d => JSON.stringify(d)), eerste = sleutel.map(s => sleutel.indexOf(s)), stappen = [], kaart = delen.map(() => ({}));
   const zin = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1] : String(a[0]);
   const doe = (fase, titel, tekst) => {
@@ -312,7 +319,7 @@ function bouwGeheel(Q) {
 
   const wat = i => delen[i].model === 'ladekast' ? 'lades' : 'deuren';
   doe('front', (i, j) => `Monteer de ${wat(i)} van kast ${i + 1} zoals bij kast ${j + 1}`, 'Stel daarna alles af, zodat de spleten overal gelijk zijn.');
-  const muur = Ks[0].stappen.find(s => s.fase === 'muur'); stappen.push({ ...muur, titel: 'Zet alle kasten vast aan de muur', tekst: ['Gebruik twee hoekijzers per kast, zodat geen enkele kast kan kantelen. Dat is zeker nodig als er kinderen in huis zijn of als er lades zijn.', muur.tekst[1]] });
+  const muur = Ks[0].stappen.find(s => s.fase === 'muur'); stappen.push({ ...muur, titel: 'Zet alle kasten vast aan de muur', tekst: ['Gebruik twee hoekijzers per kast, zodat geen enkele kast kan kantelen. Dat is zeker nodig als er kinderen in huis zijn of als er lades zijn.', ...muur.tekst.slice(1)] });
   Ks.forEach((K, i) => K.stappen.forEach((s, j) => { if (s.fase === 'muur') kaart[i][j + 1] = stappen.length; }));
 
   const parts = [], vijzen = [], lijm = [], zaag = {}, tel = {}, beslag = {}, ox = delen.map((_, i) => (i - (n - 1) / 2) * w), tel1 = (o, k, c) => o[k] = (o[k] || 0) + c;
@@ -325,5 +332,30 @@ function bouwGeheel(Q) {
     Object.entries(K.tel).forEach(([k, c]) => tel1(tel, k, c)); Object.entries(K.beslag).forEach(([k, c]) => tel1(beslag, k, c));
   });
   koppel.forEach(v => { vijzen.push(v); tel1(tel, v.naam, 1); });
-  return { P, w, n, ox, join, kier: ox.map((_, i) => (i - (n - 1) / 2) * KIER), boor: Ks[0].boor, parts, vijzen, lijm, stappen, tel, beslag, kg: Ks.reduce((a, k) => a + k.kg, 0), gram: Math.ceil(Ks.reduce((a, k) => a + k.m2, 0) * 216 / 10) * 10, let_op: [...new Set(Ks.flatMap(k => k.let_op))], zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W) };
+  return werkblad({ P, w, n, ox, join, kier: ox.map((_, i) => (i - (n - 1) / 2) * KIER), boor: Ks[0].boor, parts, vijzen, lijm, stappen, tel, beslag, kg: Ks.reduce((a, k) => a + k.kg, 0), gram: Math.ceil(Ks.reduce((a, k) => a + k.m2, 0) * 216 / 10) * 10, let_op: [...new Set(Ks.flatMap(k => k.let_op))], zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W) }, Ks, ox);
+}
+
+/* ---- werkblad: ligt over alle kasten, naden komen boven de zijden van twee kasten ---- */
+function werkblad(K, Ks, ox) {
+  const { P, w } = K, { B, H, D, t, wb, wv, wz } = P, n = ox.length; if (!wb) return K;
+  const voor = Math.max(...P.delen.map(d => ({ boekenkast: 0, ladekast: t, deurkast: t + 2 }[d.model]))), diep = D + voor + wv, stukken = [];
+  for (let i = 0, a = -B / 2 - wz; i < n;) {
+    let j = i, b; const eind = k => k === n - 1 ? B / 2 + wz : (k + 1) * w - B / 2;
+    while (j + 1 < n && eind(j + 1) - a <= BLADLENGTE) j++;
+    b = eind(j); stukken.push([a, b]); a = b; i = j + 1;
+  }
+  const len = [25, 30, 35, 40, 45, 50, 60].filter(l => l <= t + wb - 5).pop(), V = { naam: `Houtvijs 4 x ${len}`, d: 4, len }, stap = K.stappen.length + 1, ns = stukken.length;
+  const parts = stukken.map(([a, b], i) => { const s = [b - a, diep].sort((p, q) => q - p); return { id: 'blad' + i, naam: 'Werkblad', size: [b - a, wb, diep], pos: [(a + b) / 2, H + wb / 2, -D / 2 + diep / 2], stap, van: [0, 1, 0], soort: 'blad', track: [], maat: `${mm(s[0])} x ${mm(s[1])} x ${wb}`, L: s[0], W: s[1], T: wb }; });
+  const vijzen = Ks.flatMap((k, i) => k.cx.flatMap(c => tussen(c - k.bw1 / 2 + 50, c + k.bw1 / 2 - 50, 500).flatMap(x => [D / 2 - 60, -D / 2 + P.tb + 60].map(z => ({ ...V, pos: [ox[i] + x, k.y1, z], dir: [0, 1, 0], stap })))));
+  const zaag = {}; parts.forEach(p => (zaag[p.maat] = zaag[p.maat] || { naam: 'Werkblad', maat: p.maat, L: p.L, W: p.W, T: p.T, n: 0, blad: true }).n++);
+  const dicht = P.delen.some(d => d.model === 'ladekast');
+  return { ...K, parts: [...K.parts, ...parts], vijzen: [...K.vijzen, ...vijzen], zaag: [...Object.values(zaag), ...K.zaag],
+    tel: { ...K.tel, [V.naam]: (K.tel[V.naam] || 0) + vijzen.length }, beslag: ns > 1 ? { ...K.beslag, Werkbladverbinder: (ns - 1) * 2 } : K.beslag,
+    kg: K.kg + parts.reduce((a, p) => a + p.L * p.W * p.T, 0) / 1e9 * 700,
+    let_op: [...K.let_op, `Met het werkblad is de kast ${H + wb} mm hoog.${H + wb > 1100 ? ' Dat is hoog om aan te werken: een keukenblad ligt meestal rond 900 mm.' : ''}`],
+    stappen: [...K.stappen, { titel: 'Leg het werkblad erop', doorkijk: true, kijk: [28, 26], kijk2: [28, 8], tekst: [
+      `Leg het werkblad gelijk met de achterkant. Het steekt vooraan ${wv} mm uit voorbij ${voor ? 'de fronten' : 'de zijden'}${wz ? ` en links en rechts ${wz} mm` : ''}.`,
+      ...(ns > 1 ? [`Het blad bestaat uit ${ns} stukken. Elke naad ligt boven de plek waar twee kasten samenkomen. Trek de stukken tegen elkaar met twee werkbladverbinders per naad en dicht de naad af.`] : []),
+      `Vijs het van onder vast, door de bovenkant van de kast. Boor de bovenkant voor met 4,5 mm. Gebruik vijzen van ${len} mm: langere komen door het blad.${dicht ? ' Haal de bovenste lades er even uit.' : ''}`,
+      'Gebruik geen lijm, zo kun je het blad later vervangen.'] }] };
 }

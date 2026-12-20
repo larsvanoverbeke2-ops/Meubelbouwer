@@ -4,10 +4,11 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let P, K, stap = 0, t = 1, speelt = false, tab = 'stap', x = 0, o = 0, oDoel = 0, klaar3D = true;
-const opt = { schim: false, volg: true };
+const opt = { schim: false, volg: true, maten: true };
+try { opt.maten = localStorage.getItem('meubelbouwer-maten') !== 'nee'; } catch (e) { }
 
 /* ---- bewaren: in de browser en in de link ---- */
-const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat'];
+const LET = { b: 'boekenkast', d: 'deurkast', l: 'ladekast' }, VAST = ['B', 'H', 'D', 'p', 't', 'tb', 'mat', 'wb', 'wv', 'wz'];
 let nr = 0, info = ''; /* gekozen deel en melding over het aantal delen */
 const deelCode = d => d.model[0] + (d.lades !== undefined ? d.lades : d.planken + (d.verstel ? 'v' : 'f'));
 function leesDeel(c) { const m = /^([bdl])(\d{1,2})([vf]?)$/.exec(c); if (!m) return null; const d = { model: LET[m[1]] }; if (m[1] === 'l') d.lades = +m[2]; else { d.planken = +m[2]; d.verstel = m[3] === 'v'; } return d; }
@@ -43,14 +44,15 @@ function toonVelden() {
   const num = (k, t, v, [a, b], s = 10) => `<label>${t}<input type="number" name="${k}" value="${v}" min="${a}" max="${b}" step="${s}" inputmode="numeric"></label>`;
   const kies = (k, t, op, c = '') => `<label class="${c}">${t}<select name="${k}">${op.map(([v, q]) => `<option value="${v}"${String(v) === String(P[k]) ? ' selected' : ''}>${q}</option>`).join('')}</select></label>`;
   $('velden').innerHTML = (n > 1 ? `<h3>Kast ${nr + 1}</h3>` : '') + (d.lades === undefined ? num('planken', 'Aantal planken', d.planken, LIMP.planken, 1) + `<label class="vink"><input type="checkbox" name="verstel"${d.verstel ? ' checked' : ''}>Verstelbaar</label>` : num('lades', 'Aantal lades', d.lades, LIMP.lades, 1)) +
-    '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
-    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed');
+    '<h3>Hele kast</h3>' + num('B', 'Totale breedte (mm)', P.B, [g.B[0], g.B[1] * MAXDELEN]) + num('aantal', 'Aantal delen', n, [1, MAXDELEN], 1) + num('H', P.wb ? 'Hoogte zonder blad' : 'Hoogte (mm)', P.H, g.H) + num('D', P.delen.every(x => x.model === 'boekenkast') ? 'Diepte (mm)' : 'Diepte zonder front', P.D, g.D) +
+    num('p', 'Hoogte plint (mm)', P.p, LIMP.p) + kies('t', 'Plaatdikte', DIKTES.map(v => [v, v + ' mm'])) + kies('tb', 'Dikte rug', RUG.map(v => [v, v + ' mm'])) + kies('mat', 'Materiaal', Object.entries(MAT).map(([k, m]) => [k, m.naam]), 'breed') +
+    '<h3>Werkblad</h3>' + kies('wb', 'Werkblad op de kast', BLAD.map(v => [v, v ? v + ' mm dik' : 'Geen']), 'breed') + (P.wb ? num('wv', 'Oversteek voor (mm)', P.wv, OVERSTEEK, 5) + num('wz', 'Oversteek opzij (mm)', P.wz, OVERSTEEK, 5) : '');
   if (focus) { const f = $('velden').querySelector(`[name="${focus}"]`); if (f) f.focus(); }
 }
 $('delen').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.alle) zet({ ...P, delen: P.delen.map(() => ({ ...P.delen[nr] })) }); else { nr = +b.dataset.nr; toonVelden(); } };
 $('modellen').onclick = e => {
   const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === P.delen[nr].model) return; const m = b.dataset.m;
-  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
+  if (P.delen.length === 1) zet({ ...geheelStd(m), t: P.t, tb: P.tb, mat: P.mat, wb: P.wb, wv: P.wv, wz: P.wz }); else zet({ ...P, delen: P.delen.map((d, i) => i === nr ? deelStd(m) : d) });
 };
 $('velden').onsubmit = e => e.preventDefault();
 $('velden').onchange = e => {
@@ -89,10 +91,10 @@ addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagNa
 function opties() {
   const kan = P.delen.some(d => d.model !== 'boekenkast');
   $('opties').innerHTML = stap === 0 ? `<label>Uit elkaar<input type="range" id="explosie" min="0" max="100" value="${x * 100}"></label>${kan ? `<button id="open">${oDoel ? 'Sluiten' : 'Openen'}</button>` : ''}`
-    : `<button id="overzicht">Afgewerkte kast</button><label><input type="checkbox" id="volg"${opt.volg ? ' checked' : ''}>Camera beweegt mee</label><label><input type="checkbox" id="schim"${opt.schim ? ' checked' : ''}>Toon wat nog komt</label>`;
+    : `<button id="overzicht">Afgewerkte kast</button><label><input type="checkbox" id="maten"${opt.maten ? ' checked' : ''}>Toon maten</label><label><input type="checkbox" id="volg"${opt.volg ? ' checked' : ''}>Camera beweegt mee</label><label><input type="checkbox" id="schim"${opt.schim ? ' checked' : ''}>Toon wat nog komt</label>`;
 }
 $('opties').oninput = e => { if (e.target.id === 'explosie') { const v = e.target.value / 100; if (v > 0 !== x > 0) Scene3D.richt(0, false, v > 0 ? 2 : 0); x = v; } };
-$('opties').onchange = e => { if (e.target.id === 'volg') { opt.volg = e.target.checked; if (opt.volg) Scene3D.richt(stap); } if (e.target.id === 'schim') opt.schim = e.target.checked; };
+$('opties').onchange = e => { if (e.target.id === 'volg') { opt.volg = e.target.checked; if (opt.volg) Scene3D.richt(stap); } if (e.target.id === 'maten') { opt.maten = e.target.checked; try { localStorage.setItem('meubelbouwer-maten', opt.maten ? 'ja' : 'nee'); } catch (e) { } } if (e.target.id === 'schim') opt.schim = e.target.checked; };
 $('opties').onclick = e => { if (e.target.id === 'open') { oDoel = oDoel ? 0 : 1; opties(); } if (e.target.id === 'overzicht') { speelt = false; ga(0); } };
 
 /* ---- lijsten ---- */
@@ -105,7 +107,7 @@ const tabel = (kop, rijen) => `<table><tr>${kop.map((k, i) => `<th${i ? ' class=
 const zaagTabel = () => tabel(['Onderdeel', 'Aantal', 'Maat in mm'], K.zaag.map(z => [esc(z.naam), z.n, z.maat]));
 function platen() {
   const pl = zaagplan(K.zaag), n = telPer(pl.map(p => mm(p.T)));
-  return `<h3>Platen van 2440 x 1220 mm</h3><p class="mut">${n.map(([d, c]) => `${c} x ${d} mm`).join(', ')}. Dit is een mogelijke indeling met 4 mm zaagsnede. Let op de nerfrichting als je die mooi wilt laten doorlopen.</p>` +
+  return `<h3>Platen van 2440 x 1220 mm</h3><p class="mut">${n.map(([d, c]) => `${c} x ${d} mm`).join(', ')}. Dit is een mogelijke indeling met 4 mm zaagsnede. Let op de nerfrichting als je die mooi wilt laten doorlopen.${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>` +
     pl.map(p => `<svg class="plan" viewBox="-6 -6 2452 1232" role="img" aria-label="Zaagplan plaat ${mm(p.T)} mm"><rect width="2440" height="1220" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${p.st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="#e3c595" stroke="#4d3b22" stroke-width="4"/>${s.w > 70 ? `<text x="${s.x + s.l / 2}" y="${s.y + s.w / 2 + 16}" text-anchor="middle" font-size="${Math.min(46, s.l * 1.75 / (s.naam.length + 10))}" fill="#20302a">${esc(s.naam)} ${mm(s.l)} x ${mm(s.w)}</text>` : ''}`).join('')}</svg><p class="mut">Plaat van ${mm(p.T)} mm</p>`).join('');
 }
 const beslagTabel = () => tabel(['Vijzen en beslag', 'Aantal'], [...Object.entries(K.tel), ...Object.entries(K.beslag)].map(([n, c]) => [esc(n), c]));
@@ -126,7 +128,7 @@ $('link').onclick = async () => { bewaar(); try { await navigator.clipboard.writ
 /* ---- afdruk ---- */
 async function maakAfdruk() {
   const f = klaar3D ? Scene3D.fotos() : [];
-  $('afdruk').innerHTML = `<section class="kaft"><h1>${P.delen.length > 1 ? 'Kast in ' + P.delen.length + ' delen,' : MODELLEN[P.delen[0].model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.delen.every(d => d.model === 'boekenkast') ? '' : ' zonder front'}.${P.delen.length > 1 ? ' Van links naar rechts: ' + P.delen.map(d => MODELLEN[d.model].naam.toLowerCase()).join(', ') + `, elk ${K.w} mm breed.` : ''}</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}${platen()}</section><h2 class="nieuw">Stappenplan</h2>` +
+  $('afdruk').innerHTML = `<section class="kaft"><h1>${P.delen.length > 1 ? 'Kast in ' + P.delen.length + ' delen,' : MODELLEN[P.delen[0].model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.delen.every(d => d.model === 'boekenkast') ? '' : ' zonder front'}.${P.wb ? ` Met een werkblad van ${P.wb} mm is de kast ${P.H + P.wb} mm hoog.` : ''}${P.delen.length > 1 ? ' Van links naar rechts: ' + P.delen.map(d => MODELLEN[d.model].naam.toLowerCase()).join(', ') + `, elk ${K.w} mm breed.` : ''}</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}${platen()}</section><h2 class="nieuw">Stappenplan</h2>` +
     K.stappen.map((s, i) => `<section class="pst"><div>${f[i + 1] ? `<img src="${f[i + 1]}" alt="">` : ''}</div><div><h3>${i + 1}. ${esc(s.titel)}</h3><ul>${s.tekst.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>${nodig(i + 1)}</p></div></section>`).join('');
   await Promise.all([...$('afdruk').querySelectorAll('img')].map(i => i.decode().catch(() => { })));
 }
@@ -144,7 +146,7 @@ function lus(n) {
   } else wacht = 0;
   o += (oDoel - o) * (1 - Math.exp(-dt * 5));
   document.querySelectorAll('#balk b').forEach((b, i) => b.style.width = (i + 1 < stap ? 100 : i + 1 === stap ? t * 100 : 0) + '%');
-  if (klaar3D) { const f = stap ? (t > .64 ? 1 : 0) : 0; if (speelt && opt.volg && f !== faseNu && Scene3D.heeft2(stap)) Scene3D.richt(stap, false, f); faseNu = f; Scene3D.pose(stap, t, { x, o, schim: opt.schim }); Scene3D.camera(dt); Scene3D.teken(true); }
+  if (klaar3D) { const f = stap ? (t > .64 ? 1 : 0) : 0; if (speelt && opt.volg && f !== faseNu && Scene3D.heeft2(stap)) Scene3D.richt(stap, false, f); faseNu = f; Scene3D.pose(stap, t, { x, o, schim: opt.schim, maat: opt.maten }); Scene3D.camera(dt); Scene3D.teken(true); }
 }
 let wacht = 0, faseNu = 0;
 try { Scene3D.start($('doek'), $('labels')); } catch (e) { klaar3D = false; $('labels').innerHTML = '<p style="padding:20px">De 3D-weergave werkt niet in deze browser. De lijsten en stappen werken wel.</p>'; }
