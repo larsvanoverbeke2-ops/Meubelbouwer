@@ -15,7 +15,7 @@ const MODELLEN = {
 };
 /* maat van de platen die je koopt: PLATEN zijn de keuzes, de eerste is standaard; PLAATLIM begrenst een eigen maat */
 /* meubelpanelen uit de doe-het-zelfzaak: lengte en de breedtes die daarbij bestaan; met pm = 1 mengt het zaagplan ze */
-const PANELEN = { 800: [200, 250, 300, 400, 500, 600], 1200: [200, 250, 300, 400, 500, 600], 2500: [200, 300, 400, 500, 600, 800], 3050: [300, 400] }, PANEELDIKTE = 18;
+const PANELEN = { 800: [200, 250, 300, 400, 500, 600], 1200: [200, 250, 300, 400, 500, 600], 2500: [200, 300, 400, 500, 600, 800], 3050: [300, 400] }, PANEELDIKTE = 18, KLEIN = 1e5;
 const PANEEL = Object.entries(PANELEN).flatMap(([l, b]) => b.map(w => [+l, w])).sort((a, b) => a[0] * a[1] - b[0] * b[1]);
 const PLATEN = [[2500, 800], [2500, 600], [2500, 500], [2500, 400], [2500, 300], [2440, 1220], [2500, 1250], [2800, 2070], [3050, 1530], [1220, 610]], PLAATLIM = { pl: [600, 4200], pb: [300, 2100] }, SNEDE = 4;
 const past = (P, a, b) => Math.max(a, b) <= P.pl && Math.min(a, b) <= P.pb;
@@ -110,7 +110,7 @@ function bouw(Q) {
   deel('Zijde links', [t, H, d], [-B / 2 + t / 2, H / 2, zc], { van: [-1, 0, 0] });
 
   stap('Bevestig de bodem', [`${M.lijm ? 'Breng een dunne streep houtlijm aan op de kopse kant. ' : ''}Zet de bodem op ${mm(y0 - t / 2)} mm (midden van de plaat) en vijs hem vast door de zijde.`, 'Boor ook voor in de kopse kant, anders kan de plaat splijten.'], [42, 20], [-52, 14]);
-  tussenplaat('Bodem', y0 - t / 2, d, zc, [1, 0, 0]);
+  tussenplaat('Kastbodem', y0 - t / 2, d, zc, [1, 0, 0]);
 
   if (p) {
     stap('Plaats de plint', [`De plint zit onder de bodem, 30 mm naar achter. Zo stoot je er niet met je voeten tegen.`], [42, 4], [-48, 6]);
@@ -331,7 +331,7 @@ function zaagplan(zaag, P, beurten = 2000) {
     v.forEach(u => { if (u.l > 30 && u.w > 30) q.vrij.push(u); }); return true;
   };
   /* mix van maten: haal telkens een paar platen weg en verdeel die stukken opnieuw over de maten die het best gevuld raken */
-  const kost = p => p.reduce((a, q) => a + q.pl * q.pb + 2e4, 0); /* elke plaat telt een beetje mee, anders krijg je te veel kleine */
+  const kost = p => p.reduce((a, q) => a + q.pl * q.pb + KLEIN, 0); /* elke plaat telt een beetje mee, anders krijg je te veel kleine */
   function verfijn(p, beurten) {
     const vulling = q => q.st.reduce((a, s) => a + s.L * s.W, 0) / q.pl / q.pb;
     for (let i = 0; i < beurten; i++) {
@@ -342,7 +342,7 @@ function zaagplan(zaag, P, beurten = 2000) {
         for (let k = 0; k < 14; k++) {
           const f = maten[Math.floor(kans() * 4)], ruis = kans() * .5, [l, h] = PANEEL[Math.floor(kans() * PANEEL.length)];
           const q = vul(st.map(s => [f(s) * (1 + ruis * kans()), s]).sort((a, b) => b[0] - a[0]).map(v => v[1]), l, h, Math.floor(kans() * 4), k % 2, draai && kans() < .6);
-          q.punt = q.op / (l * h + 2e4) * (.95 + .1 * kans()); if (q.st.length && (!b || q.punt > b.punt)) b = q;
+          q.punt = q.op / (l * h + KLEIN) * (.95 + .1 * kans()); if (q.st.length && (!b || q.punt > b.punt)) b = q;
         }
         if (!b) continue; nieuw.push(b); st = b.rest; som = kost(nieuw);
       }
@@ -412,7 +412,11 @@ function schoonGeheel(Q, aantal) {
 
 function bouwGeheel(Q) {
   const { P } = schoonGeheel(Q), n = P.delen.length, w = P.B / n, { delen, ...rest } = P;
-  const Ks = delen.map(d => bouw({ ...rest, ...d, B: w })), f = Ks.findIndex(k => k.fout);
+  const maak = lb => delen.map(d => bouw({ ...rest, ...d, B: w, lb })); let Ks = maak(P.lb);
+  /* automatisch: overal dezelfde ladebodem als dat past, dan heb je maar een soort plaat nodig */
+  const dik = [...new Set(Ks.flatMap(k => (k.parts || []).filter(p => p.naam === 'Ladebodem').map(p => p.T)))];
+  if (!P.lb && dik.length > 1) { const r = maak(Math.max(...dik)); if (!r.some(k => k.fout)) Ks = r; }
+  const f = Ks.findIndex(k => k.fout);
   if (f >= 0) return { P, fout: (n > 1 ? `Kast ${f + 1}: ` : '') + Ks[f].fout };
   if (n === 1) return werkblad({ ...Ks[0], P, w }, Ks, [0]);
   const sleutel = delen.map(d => JSON.stringify(d)), eerste = sleutel.map(s => sleutel.indexOf(s)), stappen = [], kaart = delen.map(() => ({}));

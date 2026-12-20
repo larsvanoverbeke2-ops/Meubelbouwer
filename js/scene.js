@@ -93,7 +93,7 @@ const Scene3D = (() => {
       [[l, b], [b, l]].forEach(([as, opzij]) => { const a = [...c]; a[opzij] += kant[opzij] * (p.size[opzij] / 2 + 45 * k); a[d] += kant[d] * p.size[d] / 2; const e = [...a]; a[as] -= p.size[as] / 2; e[as] += p.size[as] / 2; lijn(a, e, as, opzij, `${mm(p.size[as])} mm`); });
     });
     /* op welke hoogte komt het? zelfde maat als in de tekst: midden van de plaat, of onderkant bij verstelbare planken */
-    const op = staat.nu.filter(q => /^(Bodem|Vaste plank|Bovenkant|Verstelbare plank|Ladegeleider)$/.test(q.p.naam) && q.mesh.visible && q.mesh.material.opacity >= .9);
+    const op = staat.nu.filter(q => /^(Kastbodem|Vaste plank|Bovenkant|Verstelbare plank|Ladegeleider)$/.test(q.p.naam) && q.mesh.visible && q.mesh.material.opacity >= .9);
     if (op.length) {
       const x = (st.kast === undefined ? 0 : K.ox[st.kast] + (staat.s < K.join ? K.kier[st.kast] : 0)) - kant[0] * (K.w / 2 + 70 * k), z = K.P.D / 2, hs = [...new Set(op.map(q => Math.round((q.p.pos[1] - (q.p.naam === 'Verstelbare plank' ? q.p.size[1] / 2 : 0)) * 10) / 10))].sort((a, b) => a - b);
       pts.push([x, 0, z], [x, hs[hs.length - 1], z], [x - 16 * k, 0, z], [x + 16 * k, 0, z]); hs.forEach(y => { if (pts.length + 2 > MAXPUNT) return; pts.push([x - 16 * k, y, z], [x + 16 * k, y, z]); txt.push([`op ${mm(y)} mm`, [x, y, z]]); });

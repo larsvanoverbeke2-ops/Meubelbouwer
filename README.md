@@ -15,7 +15,7 @@ Open `index.html` in je browser. Er is geen installatie, account of server nodig
 - **Klik in 3D op een lade of deur** om alleen die te openen of te sluiten. Bij een open lade zie je de binnenmaat.
 - Speel het **stappenplan** af. Met **Toon maten** zie je bij elke stap de maatlijnen in 3D. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
 - Kies de **maat van de platen** die je koopt of vul een eigen maat in. Standaard mengt de app de gangbare meubelpanelen van 18 mm dik (800, 1200, 2500 en 3050 mm lang, 200 tot 800 mm breed), zodat er zo weinig mogelijk overblijft. Past de rug niet op een plaat, dan krijgt hij een naad op een vaste plank of een achterlat. Past een ander onderdeel niet, dan zegt de app wat je kunt aanpassen.
-- Bekijk de **zaaglijst** met een zaagplan dat zo weinig mogelijk plaat verspilt. In een egale kleur mogen stukken ook dwars liggen.
+- Bekijk de **zaaglijst** met een zaagplan dat zo weinig mogelijk plaat verspilt. In een egale kleur mogen stukken ook dwars liggen. Alles staat per plaatdikte, met een letter per onderdeel. Klik op een plaat om het zaagplan groot te zien.
 - Zie hoeveel **vijzen, beslag en lijm** je nodig hebt.
 - **Afdrukken / PDF** maakt een bouwboekje met een afbeelding per stap.
 - **Nieuw project** begint opnieuw met een gewone boekenkast. Met **Ongedaan maken** krijg je je vorige kast terug, ook nadat je de pagina hebt vernieuwd.

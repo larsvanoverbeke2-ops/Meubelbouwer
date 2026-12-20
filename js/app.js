@@ -117,34 +117,62 @@ function nodig(s) {
   return [...d, ...v].map(([n, c]) => `${c} x ${esc(n)}`).concat(K.lijm.some(l => l.stap === s) ? ['houtlijm'] : []).join('<br>');
 }
 const tabel = (kop, rijen) => `<table><tr>${kop.map((k, i) => `<th${i ? ' class="n"' : ''}>${k}</th>`).join('')}</tr>${rijen.map(r => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</table>`;
-const zaagTabel = () => (P.gr && P.delen.some(d => d.model === 'ladekast') ? '<p class="mut">Zaag de bovenrand van elk ladefront achteraan schuin onder 45 graden. De maat in de lijst is de volle hoogte.</p>' : '') + tabel(['Onderdeel', 'Aantal', 'Maat in mm'], K.zaag.map(z => [esc(z.naam), z.n, z.maat]));
-let plan = null, planVan = null; /* het plan berekenen duurt even, dus enkel bij een nieuwe kast */
-function platen() {
-  if (planVan !== K) { plan = zaagplan(K.zaag, P); planVan = K; }
-  const n = telPer(plan.map(p => `${p.pl} x ${p.pb} x ${mm(p.T)} mm`)), deel = p => Math.round(p.st.reduce((a, s) => a + s.l * s.w, 0) / p.pl / p.pb * 100);
-  const tekst = s => { const op = s.w > s.l, lang = op ? s.w : s.l, kort = op ? s.l : s.w, x = s.x + s.l / 2, y = s.y + s.w / 2; return kort > 50 ? `<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"${op ? ` transform="rotate(-90 ${x} ${y})"` : ''} font-size="${Math.min(46, kort * .6, lang * 1.75 / (s.naam.length + 10))}" fill="#20302a">${esc(s.naam)} ${mm(s.L)} x ${mm(s.W)}</text>` : ''; };
-  return `<h3>Platen die je nodig hebt</h3>${tabel(['Plaat', 'Aantal'], n)}<p class="mut">Zo weinig mogelijk afval, met 4 mm per zaagsnede. Elke snede loopt van rand tot rand. ${draaibaar(P) ? 'Stukken mogen dwars liggen, want in een egale kleur zie je dat niet.' : 'Alle stukken liggen met de lange kant in de lengte, zodat de houtnerf overal klopt.'}${plan.some(p => p.T !== P.t) ? ' Dunne platen bestaan vaak in andere maten: kijk dat na in de winkel.' : ''}${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>` +
-    plan.map((p, i) => `<svg class="plan" style="width:${p.pl / Math.max(...plan.map(q => q.pl)) * 100}%" viewBox="-6 -6 ${p.pl + 12} ${p.pb + 12}" role="img" aria-label="Zaagplan plaat ${i + 1}"><rect width="${p.pl}" height="${p.pb}" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${p.st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="#e3c595" stroke="#4d3b22" stroke-width="4"/>${tekst(s)}`).join('')}</svg><p class="mut">Plaat ${i + 1}: ${p.pl} x ${p.pb} x ${mm(p.T)} mm, ${deel(p)}% gebruikt</p>`).join('');
+/* elk soort onderdeel krijgt een letter, dezelfde in de lijst en op het zaagplan */
+const soortVan = z => [z.naam, z.L, z.W, z.T].join('|'), letters = () => new Map(K.zaag.filter(z => !z.blad).map((z, i) => [soortVan(z), String.fromCharCode(65 + i % 26) + (i > 25 ? Math.floor(i / 26) + 1 : '')]));
+const TINT = ['#ecd3a6', '#bcd9e6', '#cfe3b8', '#e6c5dc', '#f2e08f'], diktes = () => [...new Set(K.zaag.filter(z => !z.blad).map(z => z.T))], tint = T => TINT[diktes().indexOf(T) % TINT.length];
+const dikKop = T => `<h3 class="dik"><i style="background:${tint(T)}"></i>${mm(T)} mm dik</h3>`;
+function zaagTabel() {
+  const L = letters(), blad = K.zaag.filter(z => z.blad), maat = z => `${mm(z.L)} x ${mm(z.W)}`;
+  return diktes().map(T => dikKop(T) + `<table class="zaag"><tr><th></th><th>Onderdeel</th><th class="n">Aantal</th><th class="n">Maat in mm</th></tr>${K.zaag.filter(z => !z.blad && z.T === T).map(z => `<tr><td><b class="let" style="background:${tint(T)}">${L.get(soortVan(z))}</b></td><td>${esc(z.naam)}</td><td class="n">${z.n}</td><td class="n">${maat(z)}</td></tr>`).join('')}</table>`).join('') +
+    (blad.length ? `<h3>Werkblad, ${P.wb} mm dik</h3>${tabel(['Onderdeel', 'Aantal', 'Maat in mm'], blad.map(z => [esc(z.naam), z.n, maat(z)]))}` : '') +
+    (P.gr && P.delen.some(d => d.model === 'ladekast') ? '<p class="mut">Zaag de bovenrand van elk ladefront achteraan schuin onder 45 graden. De maat in de lijst is de volle hoogte.</p>' : '');
 }
+let plan = null, planVan = null; /* het plan berekenen duurt even, dus enkel bij een nieuwe kast */
+function maakPlan() {
+  if (planVan === K) return plan; planVan = K; plan = [];
+  zaagplan(K.zaag, P).forEach(p => { const k = JSON.stringify(p), q = plan.find(v => v.k === k); if (q) q.n++; else plan.push({ ...p, k, n: 1 }); }); /* gelijke platen samen */
+  return plan;
+}
+function koopTabel() {
+  const r = {}; maakPlan().forEach(p => { const k = [p.T, p.pl, p.pb].join(' '); (r[k] = r[k] || { ...p, n: 0 }).n += p.n; });
+  return diktes().map(T => dikKop(T) + tabel(['Plaat in mm', 'Aantal'], Object.values(r).filter(p => p.T === T).map(p => [`${p.pl} x ${p.pb}`, p.n]))).join('');
+}
+/* groot: met naam en maat in elk stuk, anders enkel de letter */
+function platen(groot) {
+  const L = letters(), breed = Math.max(...maakPlan().map(q => q.pl)), deel = p => Math.round(p.st.reduce((a, s) => a + s.l * s.w, 0) / p.pl / p.pb * 100); let nr = 0;
+  const tekst = s => {
+    const op = s.w > s.l, lang = op ? s.w : s.l, kort = op ? s.l : s.w, x = s.x + s.l / 2, y = s.y + s.w / 2, t = groot ? `${s.let} ${s.naam} ${mm(s.L)} x ${mm(s.W)}` : s.let, f = groot ? Math.min(44, kort * .72, lang * 1.8 / t.length) : Math.min(130, kort * .85, lang * .6);
+    return `<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="middle"${op ? ` transform="rotate(-90 ${x} ${y})"` : ''} font-size="${f}" font-weight="600" fill="#20302a">${esc(t)}</text>`;
+  };
+  return diktes().map(T => dikKop(T) + plan.map((p, i) => [p, i]).filter(([p]) => p.T === T).map(([p, i]) => {
+    const st = p.st.map(s => ({ ...s, let: L.get(soortVan({ ...s, T })) })), van = nr + 1, tot = nr += p.n, soorten = [...new Map(st.map(s => [s.let, s])).values()].sort((a, b) => a.let.length - b.let.length || a.let.localeCompare(b.let));
+    return `<figure class="plaat"${groot ? ` id="plaat${i}"` : ''}><figcaption><b>Plaat ${van === tot ? van : `${van} tot ${tot}`}: ${p.pl} x ${p.pb}</b>${p.n > 1 ? `, ${p.n} keer zagen` : ''} <span>${deel(p)}% gebruikt</span></figcaption>` +
+      `<svg class="plan" data-plaat="${i}" style="width:${p.pl / breed * 100}%" viewBox="-6 -6 ${p.pl + 12} ${p.pb + 12}" role="img" aria-label="Zaagplan plaat ${van}"><rect width="${p.pl}" height="${p.pb}" fill="#f1f4f2" stroke="#5d6e67" stroke-width="6"/>${st.map(s => `<rect x="${s.x}" y="${s.y}" width="${s.l}" height="${s.w}" fill="${tint(T)}" stroke="#4d3b22" stroke-width="4"/>${tekst(s)}`).join('')}</svg>` +
+      `<ul class="stukken">${soorten.map(s => `<li><b>${s.let}</b> ${st.filter(q => q.let === s.let).length} x ${esc(s.naam)} <span>${mm(s.L)} x ${mm(s.W)}</span></li>`).join('')}</ul></figure>`;
+  }).join('')).join('');
+}
+const planTekst = () => `<p class="mut">Zo weinig mogelijk afval, met 4 mm per zaagsnede. Elke snede loopt van rand tot rand. ${draaibaar(P) ? 'Stukken mogen dwars liggen, want in een egale kleur zie je dat niet.' : 'Alle stukken liggen met de lange kant in de lengte, zodat de houtnerf overal klopt.'}${diktes().some(T => T !== P.t) ? ' Dunne platen bestaan vaak in andere maten: kijk dat na in de winkel.' : ''}${P.wb ? ' Het werkblad staat er niet bij: dat koop je apart en laat je op maat zagen.' : ''}</p>`;
+function toonGroot(i) { $('groot').querySelector('div').innerHTML = platen(true); $('groot').showModal(); $('groot').scrollTop = 0; if (i) { const e = $('plaat' + i); if (e) e.scrollIntoView(); } }
+$('groot').onclick = e => { if (e.target === $('groot') || e.target.closest('button')) $('groot').close(); };
 const beslagTabel = () => tabel(['Vijzen en beslag', 'Aantal'], [...Object.entries(K.tel), ...Object.entries(K.beslag)].map(([n, c]) => [esc(n), c]));
 const lijmTekst = () => `<h3>Lijm</h3><p>${K.gram ? `Witte houtlijm (D3): ongeveer ${K.gram} gram. Een klein flesje is genoeg.` : 'Geen. Houtlijm hecht niet op de melaminelaag.'}</p><h3>Gereedschap</h3><p>Schroefmachine, ${K.boor}${K.vijzen.some(v => v.pen) ? ', 5 mm boor' : ''}, verzinkboor, lijmklemmen, winkelhaak, rolmeter, waterpas${P.delen.some(d => d.model === 'deurkast') ? ', potboor van 35 mm' : ''} en schuurpapier. Draag een veiligheidsbril, en een stofmasker bij het zagen en schuren.</p>`;
 function inhoud() {
   document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('aan', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); b.setAttribute('role', 'tab'); });
   let h = '';
   if (tab === 'stap') h = K.stappen.map((s, i) => i + 1 === stap ? `<div class="stap nu"><div class="kop"><span class="nr">${i + 1}</span>${esc(s.titel)}</div><ul>${s.tekst.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${nodig(i + 1) ? `<p class="nodig">${nodig(i + 1)}</p>` : ''}</div>` : `<button class="stap" data-s="${i + 1}"><span class="kop"><span class="nr">${i + 1}</span>${esc(s.titel)}</span></button>`).join('');
-  if (tab === 'zaag') h = `<p class="mut">Zaag alles in een keer, dan zijn gelijke delen ook echt even groot. Alles samen weegt ongeveer ${Math.round(K.kg)} kg.</p>` + zaagTabel() + platen();
+  if (tab === 'zaag') h = `<p class="mut">Zaag alles in een keer, dan zijn gelijke delen ook echt even groot. Alles samen weegt ongeveer ${Math.round(K.kg)} kg.</p>` + '<button class="prim vol" data-groot="0">Zaagplan groot bekijken</button><h2>Onderdelen</h2>' + zaagTabel() + '<h2>Platen die je nodig hebt</h2>' + koopTabel() + planTekst() + '<h2>Zaagplan</h2>' + platen();
   if (tab === 'mat') h = beslagTabel() + '<p class="mut">Koop ongeveer 10% meer vijzen dan je nodig hebt.</p>' + lijmTekst();
   $('inhoud').innerHTML = h; const nu = $('inhoud').querySelector('.nu'); if (nu && innerWidth > 980) nu.scrollIntoView({ block: 'nearest' });
 }
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && !$('speler').inert) { tab = b.dataset.tab; inhoud(); } };
-$('inhoud').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { ga(+b.dataset.s, true); speelEen(); } };
+$('inhoud').onclick = e => { const g = e.target.closest('[data-groot],[data-plaat]'); if (g) return toonGroot(+(g.dataset.plaat || 0)); const b = e.target.closest('[data-s]'); if (b) { ga(+b.dataset.s, true); speelEen(); } };
 
 $('link').onclick = async () => { bewaar(); try { await navigator.clipboard.writeText(location.href); $('link').textContent = 'Gekopieerd'; } catch (e) { prompt('Kopieer deze link:', location.href); } setTimeout(() => $('link').textContent = 'Link kopiëren', 1800); };
 
 /* ---- afdruk ---- */
 async function maakAfdruk() {
   const f = klaar3D ? Scene3D.fotos() : [];
-  $('afdruk').innerHTML = `<section class="kaft"><h1>${P.delen.length > 1 ? 'Kast in ' + P.delen.length + ' delen,' : MODELLEN[P.delen[0].model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.delen.every(d => d.model === 'boekenkast') ? '' : ' zonder front'}.${P.wb ? ` Met een werkblad van ${P.wb} mm is de kast ${P.H + P.wb} mm hoog.` : ''}${P.delen.length > 1 ? ' Van links naar rechts: ' + P.delen.map(d => MODELLEN[d.model].naam.toLowerCase()).join(', ') + `, elk ${K.w} mm breed.` : ''}</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}${platen()}</section><h2 class="nieuw">Stappenplan</h2>` +
+  $('afdruk').innerHTML = `<section class="kaft"><h1>${P.delen.length > 1 ? 'Kast in ' + P.delen.length + ' delen,' : MODELLEN[P.delen[0].model].naam} ${P.B} x ${P.H} x ${P.D} mm</h1><p>${MAT[P.mat].naam}, ${P.t} mm. Breedte x hoogte x diepte${P.delen.every(d => d.model === 'boekenkast') ? '' : ' zonder front'}.${P.wb ? ` Met een werkblad van ${P.wb} mm is de kast ${P.H + P.wb} mm hoog.` : ''}${P.delen.length > 1 ? ' Van links naar rechts: ' + P.delen.map(d => MODELLEN[d.model].naam.toLowerCase()).join(', ') + `, elk ${K.w} mm breed.` : ''}</p>${f[0] ? `<img src="${f[0]}" alt="">` : ''}</section><section>${beslagTabel()}${lijmTekst()}</section><section class="nieuw"><h2>Zaaglijst</h2>${zaagTabel()}<h2>Platen die je nodig hebt</h2>${koopTabel()}${planTekst()}</section><div class="nieuw"><h2>Zaagplan</h2>${platen(true)}</div><h2 class="nieuw">Stappenplan</h2>` +
     K.stappen.map((s, i) => `<section class="pst"><div>${f[i + 1] ? `<img src="${f[i + 1]}" alt="">` : ''}</div><div><h3>${i + 1}. ${esc(s.titel)}</h3><ul>${s.tekst.map(r => `<li>${esc(r)}</li>`).join('')}</ul><p>${nodig(i + 1)}</p></div></section>`).join('');
   await Promise.all([...$('afdruk').querySelectorAll('img')].map(i => i.decode().catch(() => { })));
 }
