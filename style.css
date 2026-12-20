@@ -1,0 +1,47 @@
+:root{--ink:#20302a;--mut:#5d6e67;--lijn:#d3dbd7;--vlak:#fff;--bg:#e9eeeb;--acc:#1f5f4a;--acc-l:#e2eee9;--nu:#c2410c}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{color:var(--ink);background:var(--bg);font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--vlak);border:1px solid var(--lijn);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.4;cursor:default}
+button.prim{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{display:grid;grid-template-columns:270px minmax(0,1fr) 340px;height:100%}
+aside{background:var(--vlak);overflow:auto;padding:16px}
+#instel{border-right:1px solid var(--lijn)}#info{border-left:1px solid var(--lijn);padding-top:0}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:17px;margin:0 0 6px}h3{font-size:14px;margin:18px 0 6px}
+#modellen{display:grid;gap:6px;margin-bottom:16px}
+#modellen button{text-align:left;display:grid}#modellen small{color:var(--mut)}
+#modellen button.aan{background:var(--acc-l);border-color:var(--acc)}
+#velden{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#velden label{display:grid;gap:2px;font-size:13px;color:var(--mut);align-content:end}#velden .breed{grid-column:1/-1}
+#velden .vink{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14px}
+#velden input:not([type=checkbox]),select{width:100%;padding:6px 8px;border:1px solid var(--lijn);border-radius:8px;background:#fff;color:var(--ink)}
+#letop p{margin:12px 0 0;padding:8px 10px;background:#fdf3e1;border-radius:8px;font-size:13.5px}
+.knoppen{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#doek{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#f7f9f8,#dfe6e2)}
+#doek canvas{position:absolute;inset:0;display:block;touch-action:none;cursor:grab}
+#labels div{position:absolute;left:0;top:0;background:rgba(255,255,255,.94);border:1px solid var(--nu);color:var(--nu);border-radius:8px;padding:3px 8px;font-size:13px;font-weight:600;pointer-events:none;white-space:nowrap;text-align:center;line-height:1.25}
+#labels div.maat{border-color:var(--acc);color:var(--acc)}#labels small{display:block;font-weight:400;color:var(--ink)}#labels [hidden]{display:none}
+#opties{position:absolute;right:12px;top:12px;display:grid;gap:6px;justify-items:end}
+#opties label{background:rgba(255,255,255,.92);border:1px solid var(--lijn);border-radius:8px;padding:5px 10px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+#fout{position:absolute;inset:auto 20% 45%;text-align:center;background:#fff;border:2px solid var(--nu);border-radius:10px;padding:16px;margin:0}
+#speler{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--vlak);border-top:1px solid var(--lijn)}
+#speler label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}#speler select{width:auto}
+#speel{min-width:128px}
+#balk{flex:1;display:flex;gap:3px;min-width:60px}
+#balk button{flex:1;height:26px;padding:8px 0;border:0;background:none;min-width:0;border-radius:0}
+#balk i{display:block;height:10px;border-radius:5px;background:var(--lijn);overflow:hidden}#balk b{display:block;height:100%;width:0;background:var(--acc)}
+#tabs{display:flex;gap:2px;position:sticky;top:0;background:var(--vlak);padding:12px 0 8px;z-index:1}
+#tabs button{border:0;padding:6px 10px;font-size:14px}#tabs button.aan{background:var(--acc-l);color:var(--acc);font-weight:600}
+.stap{border:1px solid var(--lijn);border-radius:10px;padding:10px 12px;margin-bottom:8px;width:100%;text-align:left;display:block}
+.stap.nu{border:2px solid var(--nu);cursor:default}.stap .kop{font-weight:600;display:flex;gap:8px}.stap .nr{color:var(--mut);min-width:18px}.stap.nu .nr{color:var(--nu)}
+.stap ul{margin:8px 0 0;padding-left:18px}.stap li{margin-bottom:5px}.stap .nodig{margin:8px 0 0;padding:8px 10px;background:var(--acc-l);border-radius:8px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid var(--lijn);vertical-align:top}th{font-size:12.5px;color:var(--mut)}td.n,th.n{text-align:right;white-space:nowrap}
+.mut{color:var(--mut);font-size:13.5px}
+.plan{width:100%;display:block;margin:4px 0 12px;background:#fff}
+#afdruk{display:none}
+@media(max-width:980px){html,body{height:auto}#app{display:flex;flex-direction:column;height:auto}main{order:-1}#doek{flex:none;height:62vh}aside{border:0!important;overflow:visible}#speler{flex-wrap:wrap}}
+@media print{@page{size:A4;margin:12mm}html,body{background:#fff;height:auto;font-size:11pt}#app{display:none}#afdruk{display:block}
+ #afdruk section{break-inside:avoid;margin-bottom:6mm}#afdruk .pst{display:grid;grid-template-columns:78mm 1fr;gap:5mm;border-top:1px solid #999;padding-top:3mm}#afdruk img{width:100%}#afdruk .kaft img{width:120mm;display:block;margin:0 auto}#afdruk .nieuw{break-before:page}#afdruk ul{margin:1mm 0;padding-left:5mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}

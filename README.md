@@ -1,0 +1,32 @@
+# Meubelbouwer
+
+Ontwerp een kast op maat en bouw ze stap voor stap, met een 3D-animatie van elk onderdeel, elke vijs en elke lijmverbinding.
+
+Open `index.html` in je browser. Er is geen installatie, account of server nodig.
+
+## Wat je kunt doen
+
+- Kies een **boekenkast**, **deurkast** of **ladekast** en vul de afmetingen in.
+- Speel het **stappenplan** af. Sleep om de kast te draaien, scrol om te zoomen en schuif met Shift of de rechtermuisknop.
+- Bekijk de **zaaglijst** met een indeling op platen van 2440 x 1220 mm.
+- Zie hoeveel **vijzen, beslag en lijm** je nodig hebt.
+- **Afdrukken / PDF** maakt een bouwboekje met een afbeelding per stap.
+- **Link kopiëren** bewaart je ontwerp in een link. Je laatste ontwerp blijft ook in je browser staan.
+
+Toetsen: pijl links en rechts voor de vorige en volgende stap, spatie voor afspelen of pauze.
+
+## Goed om te weten
+
+- Alle maten zijn in mm. Bij een deurkast of ladekast komt het front nog voor de opgegeven diepte.
+- De doorbuiging van planken en de hoeveelheid lijm zijn schattingen.
+- Controleer de maten van jouw scharnieren en ladegeleiders in hun handleiding voor je zaagt.
+- Maak de kast altijd vast aan de muur.
+
+## Bestanden
+
+| Bestand | Inhoud |
+| --- | --- |
+| `js/model.js` | De berekening: onderdelen, vijzen, lijm, stappen en zaagplan |
+| `js/scene.js` | De 3D-weergave en animatie |
+| `js/app.js` | De bediening en de afdruk |
+| `lib/three.min.js` | [three.js](https://threejs.org) r159, MIT-licentie |

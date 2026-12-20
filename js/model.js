@@ -1,0 +1,225 @@
+/* Berekent een kast: onderdelen, vijzen, lijm en bouwstappen. Alles in mm.
+   x = breedte, y = hoogte (vloer = 0), z = diepte (voorkant = +). Geen 3D-code hier. */
+'use strict';
+
+const MAT = {
+  multiplex: { naam: 'Multiplex (berk)', lijm: true, E: 6000, rho: 680 },
+  mdf: { naam: 'MDF', lijm: true, E: 2500, rho: 750 },
+  melamine: { naam: 'Melamine (gecoate spaanplaat)', lijm: false, E: 2000, rho: 650 }
+};
+const MODELLEN = {
+  boekenkast: { naam: 'Boekenkast', uitleg: 'Open kast met planken', def: { B: 800, H: 1800, D: 300, p: 60, planken: 4, verstel: false }, lim: { B: [300, 1200], H: [400, 2400], D: [200, 600] } },
+  deurkast: { naam: 'Deurkast', uitleg: 'Kast met deuren en planken', def: { B: 900, H: 900, D: 400, p: 80, planken: 2, verstel: true }, lim: { B: [300, 1200], H: [400, 2200], D: [250, 650] } },
+  ladekast: { naam: 'Ladekast', uitleg: 'Kast met lades op geleiders', def: { B: 800, H: 800, D: 450, p: 60, lades: 4 }, lim: { B: [350, 1000], H: [300, 1400], D: [300, 700] } }
+};
+const ALG = { t: 18, tb: 6, mat: 'multiplex' };
+const DIKTES = [15, 18, 22], RUG = [3, 6, 8];
+const LIMP = { p: [0, 150], planken: [0, 10], lades: [1, 8] };
+const standaard = m => ({ model: m, ...ALG, ...MODELLEN[m].def });
+
+/* waarden binnen de grenzen houden */
+function schoon(Q) {
+  const m = MODELLEN[Q.model] ? Q.model : 'boekenkast', P = { ...standaard(m), ...Q, model: m }, d = standaard(m);
+  const klem = (k, [a, b]) => { const v = Math.round(+P[k]); P[k] = Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d[k]; };
+  Object.entries(MODELLEN[m].lim).forEach(([k, l]) => klem(k, l));
+  Object.entries(LIMP).forEach(([k, l]) => { if (d[k] !== undefined) klem(k, l); else delete P[k]; });
+  if (P.p > 0 && P.p < 40) P.p = P.p < 20 ? 0 : 40;
+  P.t = DIKTES.includes(+P.t) ? +P.t : 18; P.tb = RUG.includes(+P.tb) ? +P.tb : 6; if (!MAT[P.mat]) P.mat = 'multiplex';
+  if (d.verstel === undefined) delete P.verstel; else P.verstel = !!P.verstel;
+  return P;
+}
+
+const mm = v => String(Math.round(v * 10) / 10).replace('.', ',');
+const tussen = (a, b, max) => { const n = Math.max(1, Math.ceil((b - a) / max)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
+
+function bouw(Q) {
+  const P = schoon(Q), { B, H, D, t, tb, p } = P, M = MAT[P.mat];
+  const parts = [], vijzen = [], lijm = [], stappen = [], let_op = [], beslag = {};
+  const d = D - tb, iw = B - 2 * t, zf = D / 2, zc = -D / 2 + tb + d / 2, y0 = p + t, y1 = H - t;
+  const hw = (naam, n) => beslag[naam] = (beslag[naam] || 0) + n;
+
+  /* vijzen: lengte volgens plaatdikte */
+  const HOOFD = P.mat === 'melamine' && t >= 18 ? { naam: 'Confirmaatvijs 7 x 50', d: 7, len: 50, boor: 'stappenboor voor confirmaatvijzen (5 en 7 mm)' }
+    : t === 15 ? { naam: 'Houtvijs 4 x 40', d: 4, len: 40, boor: '3 mm boor' } : t === 18 ? { naam: 'Houtvijs 4 x 50', d: 4, len: 50, boor: '3 mm boor' } : { naam: 'Houtvijs 5 x 60', d: 5, len: 60, boor: '3,5 mm boor' };
+  const RUGV = { 3: { naam: 'Vijs 3 x 16', d: 3, len: 16 }, 6: { naam: 'Vijs 3 x 20', d: 3, len: 20 }, 8: { naam: 'Vijs 3 x 25', d: 3, len: 25 } }[tb];
+  const BESL = { naam: 'Vijs 3,5 x 16', d: 3.5, len: 15.5 - 0.5 };
+  if (t === 15) BESL.naam = 'Vijs 3,5 x 13', BESL.len = 13;
+  const FRONT = { 15: { naam: 'Houtvijs 4 x 25', d: 4, len: 25 }, 18: { naam: 'Houtvijs 4 x 30', d: 4, len: 30 }, 22: { naam: 'Houtvijs 4 x 35', d: 4, len: 35 } }[t];
+
+  const st = () => stappen.length;
+  const stap = (titel, tekst, kijk, kijk2) => stappen.push({ titel, tekst, kijk, kijk2 }); /* kijk2: camera tijdens het vijzen */
+  function deel(naam, size, pos, o = {}) {
+    const x = { id: 'd' + parts.length, naam, size, pos, stap: st(), van: [0, 0, 1], soort: 'plaat', track: [], ...o };
+    if (x.soort === 'plaat' || x.soort === 'rug') { const s = [...size].sort((a, b) => b - a); x.maat = `${mm(s[0])} x ${mm(s[1])} x ${mm(s[2])}`; x.L = s[0]; x.W = s[1]; x.T = s[2]; }
+    parts.push(x); return x;
+  }
+  const vijs = (v, pos, dir, o = {}) => vijzen.push({ ...v, pos, dir, stap: st(), ...o });
+  const plak = (pos, size, vlak, o = {}) => { if (M.lijm) lijm.push({ pos, size, vlak, stap: st(), ...o }); };
+  const nz = dp => dp < 260 ? 2 : dp < 460 ? 3 : 4;
+  const rijZ = (dp, z) => { const e = Math.min(50, dp * .18), n = nz(dp); return Array.from({ length: n }, (_, i) => z - dp / 2 + e + (dp - 2 * e) * i / (n - 1)); };
+
+  /* een plaat tussen de zijden: links nu vastzetten, rechts pas als de rechterzijde komt */
+  const rechts = [];
+  function tussenplaat(naam, y, dp, z, van) {
+    const x = deel(naam, [iw, t, dp], [0, y, z], { van });
+    const kop = (s, q) => { plak([s * iw / 2, y, z], [1, t * .5, dp - 30], t * dp, q); rijZ(dp, z).forEach(a => vijs(HOOFD, [s * B / 2, y, a], [-s, 0, 0], q)); };
+    kop(-1, {}); rechts.push(q => kop(1, q));
+    return x;
+  }
+
+  /* ---- romp ---- */
+  const n = P.planken || 0, vakH = y1 - y0, planken = [];
+  for (let i = 1; i <= n; i++) planken.push(y0 + (vakH + t) * i / (n + 1) - t / 2);
+  const midden = n && H > 1200 ? Math.floor(n / 2) : -1;
+  const vast = planken.filter((_, i) => !P.verstel || i === midden), los = planken.filter((_, i) => P.verstel && i !== midden);
+  const inspr = P.model === 'deurkast' ? 20 : 0, dpl = d - inspr, zpl = zc - inspr / 2;
+  const lijnen = [y0 - t / 2, ...vast, y1 + t / 2];
+
+  stap('Leg de linkerzijde klaar', [
+    `Teken op beide zijden, aan de binnenkant, de middellijn van elke plaat. Gemeten vanaf de onderkant: ${lijnen.map(mm).join(', ')} mm.`,
+    `Boor de gaten voor in de zijden (${HOOFD.boor}) en verzink ze aan de buitenkant.`,
+    'Werk op een vlakke ondergrond en leg een deken onder de platen.'], [-35, 18]);
+  deel('Zijde links', [t, H, d], [-B / 2 + t / 2, H / 2, zc], { van: [-1, 0, 0] });
+
+  stap('Bevestig de bodem', [`${M.lijm ? 'Breng een dunne streep houtlijm aan op de kopse kant. ' : ''}Zet de bodem op ${mm(y0 - t / 2)} mm (midden van de plaat) en vijs hem vast door de zijde.`, 'Boor ook voor in de kopse kant, anders kan de plaat splijten.'], [42, 20], [-52, 14]);
+  tussenplaat('Bodem', y0 - t / 2, d, zc, [1, 0, 0]);
+
+  if (p) {
+    stap('Plaats de plint', [`De plint zit onder de bodem, 30 mm naar achter. Zo stoot je er niet met je voeten tegen.`], [42, 4], [-48, 6]);
+    const z = zf - 30 - t / 2; deel('Plint', [iw, p, t], [0, p / 2, z], { van: [1, 0, .6] });
+    const ys = p >= 70 ? [p * .28, p * .72] : [p / 2];
+    const kop = (s, q) => { plak([s * iw / 2, p / 2, z], [1, p - 14, t * .5], t * p, q); ys.forEach(y => vijs(HOOFD, [s * B / 2, y, z], [-s, 0, 0], q)); };
+    kop(-1, {}); rechts.push(q => kop(1, q));
+    plak([0, p, z], [iw - 30, 1, t * .5], iw * t, {});
+  }
+  if (vast.length) {
+    stap(vast.length > 1 ? `Bevestig de ${vast.length} vaste planken` : 'Bevestig de vaste plank', [`Midden van de plank op ${vast.map(mm).join(', ')} mm, gemeten vanaf de onderkant.`, ...(P.verstel ? ['Deze plank blijft vast, want ze houdt de hoge kast stijf.'] : [])], [42, 18], [-52, 16]);
+    vast.forEach(y => tussenplaat('Vaste plank', y, dpl, zpl, [1, 0, 0]));
+  }
+  stap('Bevestig de bovenkant', ['De bovenkant ligt gelijk met de bovenrand van de zijde.'], [42, 24], [-52, 26]);
+  tussenplaat('Bovenkant', y1 + t / 2, d, zc, [1, .4, 0]);
+
+  stap('Zet de rechterzijde erop', [M.lijm ? 'Lijm alle kopse kanten en zet de zijde in een keer op haar plaats. Werk vlot door, want houtlijm begint na enkele minuten te drogen.' : 'Zet de zijde tegen alle kopse kanten.', 'Draai eerst elke vijs half vast. Controleer of alles gelijk ligt en draai ze dan pas helemaal aan.'], [48, 18]);
+  deel('Zijde rechts', [t, H, d], [B / 2 - t / 2, H / 2, zc], { van: [1, 0, 0] });
+  rechts.forEach(f => f({}));
+
+  stap('Zet de kast haaks en plaats de rug', [
+    `Meet de twee diagonalen van de rug. Ze moeten gelijk zijn: ${mm(Math.hypot(B, H - p))} mm, van de bovenhoek tot de onderkant van de bodem. Duw de kast recht tot dat klopt.`,
+    `Vijs de rug vast, ongeveer om de 150 mm. Hij houdt de kast haaks.`, ...(M.lijm ? ['Veeg natte lijm meteen weg met een vochtige doek en laat de kast drogen volgens de verpakking.'] : [])], [145, 18]);
+  deel('Rug', [B, H - p, tb], [0, p + (H - p) / 2, -D / 2 + tb / 2], { van: [0, 0, -1], soort: 'rug' });
+  stappen[st() - 1].diag = [B, p, H, -D / 2 - 4];
+  const rug = (x, y) => vijs(RUGV, [x, y, -D / 2], [0, 0, 1]);
+  tussen(p + 40, H - 40, 150).forEach(y => [-1, 1].forEach(s => rug(s * (B / 2 - t / 2), y)));
+  [y0 - t / 2, y1 + t / 2, ...vast].forEach(y => tussen(-iw / 2 + 60, iw / 2 - 60, 150).forEach(x => rug(x, y)));
+
+  /* ---- verstelbare planken ---- */
+  if (los.length) {
+    stap(los.length > 1 ? `Leg de ${los.length} verstelbare planken` : 'Leg de verstelbare plank', ['Boor gaten van 5 mm in de zijden, 10 mm diep. Zet een stukje tape op je boor, zodat je niet door de plaat boort.', `Onderkant van de planken op ${los.map(y => mm(y - t / 2)).join(', ')} mm. Maak extra gaten om de 32 mm als je ze later wilt verzetten.`], [20, 20]);
+    los.forEach(y => {
+      deel('Verstelbare plank', [iw - 2, t, dpl - 2], [0, y, zpl], { van: [0, .15, 1.2] });
+      [-1, 1].forEach(s => [-1, 1].forEach(q => vijs({ naam: 'Plankdrager 5 mm', d: 5, len: 10, pen: true, eerst: true }, [s * iw / 2, y - t / 2 - 2.5, zpl + q * (dpl / 2 - 40)], [s, 0, 0])));
+    });
+  }
+
+  /* ---- deuren ---- */
+  if (P.model === 'deurkast') {
+    const nd = B <= 600 ? 1 : 2, dh = H - p - 3, dw = nd === 1 ? B - 3 : (B - 6) / 2, yd = p + 1.5 + dh / 2, zd = zf + 2 + t / 2;
+    const ns = dh < 900 ? 2 : dh < 1600 ? 3 : dh < 2000 ? 4 : 5, hy = Array.from({ length: ns }, (_, i) => yd - dh / 2 + 100 + (dh - 200) * i / (ns - 1));
+    /* scharnier niet op de hoogte van een plank */
+    const hs = hy.map(y => { const q = planken.find(v => Math.abs(v - y) < 45); return q ? q + (y >= q ? 48 : -48) : y; });
+    stap(nd > 1 ? 'Hang de deuren' : 'Hang de deur', [`Boor potgaten van 35 mm voor ${ns} scharnieren per deur, op ${hs.map(y => mm(y - yd + dh / 2)).join(', ')} mm vanaf de onderkant van de deur. Boor niet dieper dan de fabrikant aangeeft.`, 'Gebruik potscharnieren voor volledig opliggende deuren.', `Laat overal 3 mm speling. Stel de deuren af met de stelvijzen in het scharnier.`], [25, 15]);
+    for (let i = 0; i < nd; i++) {
+      const s = nd === 1 ? -1 : i ? 1 : -1, x = nd === 1 ? 0 : s * (dw / 2 + 1.5), sch = { s, x: s * B / 2, z: zf + 2 };
+      deel('Deur', [dw, dh, t], [x, yd, zd], { van: [0, 0, 1], scharnier: sch });
+      const dr = parts[parts.length - 1].id;
+      hs.forEach(y => deel('Potscharnier', [34, 44, 12], [s * (B / 2 - t - 20), y, zf - 5], { van: [0, 0, 1], mee: dr, soort: 'metaal', scharnier: sch }));
+      deel('Greep', [12, Math.min(160, dh / 3), 24], [nd === 1 ? B / 2 - 45 : s * 45, Math.min(H - 200, yd + dh / 6) > yd ? Math.min(H - 200, yd + dh / 6) : yd, zd + t / 2 + 12], { van: [0, 0, 1.3], soort: 'metaal', scharnier: sch });
+    }
+    hw('Potscharnier 35 mm, opliggend', ns * nd); hw(BESL.naam + ' (scharnieren)', ns * nd * 4); hw('Greep', nd); hw(`Greepvijs M4 x ${Math.ceil((t + 7) / 5) * 5}`, nd * 2);
+  }
+
+  /* ---- lades ---- */
+  if (P.model === 'ladekast') {
+    const nl = P.lades, hf = (H - p) / nl - 3, tl = Math.max(tb, 6), L = [600, 550, 500, 450, 400, 350, 300, 250].find(l => l <= d - 5), bw = iw - 26;
+    const lo = [], hi = []; for (let i = 0; i < nl; i++) { const a = p + 1.5 + i * (hf + 3); lo.push(Math.max(a + 15, y0 + 10)); hi.push(Math.min(a + hf - 15, y1 - 10)); }
+    const bh = Math.min(220, Math.floor(Math.min(...hi.map((h, i) => h - lo[i])) - tl));
+    if (bh < 55) return { P, fout: `${nl} lades passen niet in een kast van ${H} mm hoog. Kies minder lades of een hogere kast.` };
+    const yk = i => lo[i] + tl + bh / 2, uit = L + 160, half = Math.round(L * .55);
+    stap('Vijs de ladegeleiders in de kast', [`Gebruik kogelgeleiders van ${L} mm. Midden van de geleider op ${lo.map((_, i) => mm(yk(i))).join(', ')} mm vanaf de onderkant.`, 'Zet de voorkant gelijk met de voorrand van de kast en controleer met een waterpas.'], [28, 22]);
+    for (let i = 0; i < nl; i++) [-1, 1].forEach(s => {
+      deel('Ladegeleider', [12, 42, L], [s * (iw / 2 - 6.5), yk(i), zf - L / 2], { van: [0, 0, 1], soort: 'metaal' });
+      [.12, .5, .88].forEach(f => vijs(BESL, [s * (iw / 2 - 1), yk(i), zf - L * f], [s, 0, 0]));
+    });
+    const bak = i => {
+      const o = { track: [], lade: i }, off = [0, 0, uit], z0 = zf - L, r = [];
+      [-1, 1].forEach(s => r.push(deel('Lade zijkant', [t, bh, L], [s * (bw / 2 - t / 2), yk(i), zf - L / 2], { ...o, van: [s, 0, 0] })));
+      [[z0 + t / 2, -1], [zf - t / 2, 1]].forEach(([z, s]) => r.push(deel('Lade voor- en achterkant', [bw - 2 * t, bh, t], [0, yk(i), z], { ...o, van: [0, .8, s * .3] })));
+      const ys = bh > 140 ? [-.32, 0, .32] : [-.25, .25];
+      [-1, 1].forEach(s => [z0 + t / 2, zf - t / 2].forEach(z => { plak([s * (bw / 2 - t), yk(i), z], [1, bh - 12, t * .5], bh * t, { volg: r[0].id }); ys.forEach(f => vijs(HOOFD, [s * bw / 2, yk(i) + f * bh, z], [-s, 0, 0], { volg: r[0].id })); }));
+      r.forEach(x => x.track = [{ s: st(), off }]); return r;
+    };
+    const bodem = (i, r) => {
+      const x = deel('Ladebodem', [bw, tl, L], [0, lo[i] + tl / 2, zf - L / 2], { van: [0, -.5, .4], lade: i, soort: 'rug' }); x.track = [{ s: st(), off: [0, 0, uit] }]; r.push(x);
+      const V = { 6: { naam: 'Vijs 3 x 20', d: 3, len: 20 }, 8: { naam: 'Vijs 3 x 25', d: 3, len: 25 } }[tl], y = lo[i];
+      tussen(zf - L + 40, zf - 40, 150).forEach(z => [-1, 1].forEach(s => vijs(V, [s * (bw / 2 - t / 2), y, z], [0, 1, 0], { volg: x.id })));
+      tussen(-bw / 2 + 60, bw / 2 - 60, 150).forEach(a => [zf - L + t / 2, zf - t / 2].forEach(z => vijs(V, [a, y, z], [0, 1, 0], { volg: x.id })));
+    };
+    const bakken = [];
+    stap('Maak de eerste ladebak', [`De bak is ${mm(bw)} mm breed: 13 mm speling aan elke kant voor de geleiders. Controleer die maat in de handleiding van jouw geleiders voor je zaagt.`, `De voor- en achterkant zitten tussen de zijkanten. Vijs door de zijkanten.`], [35, 32]);
+    bakken.push(bak(0));
+    stap('Bevestig de ladebodem', [`Leg de bak ondersteboven, zet hem haaks en vijs de bodem vast. Plaatdikte: ${tl} mm.`], [35, -22]);
+    bodem(0, bakken[0]);
+    if (nl > 1) { stap(nl > 2 ? `Maak de andere ${nl - 1} ladebakken` : 'Maak de tweede ladebak', ['Alle bakken zijn even groot. Zaag en boor ze dus samen.'], [35, 25]); for (let i = 1; i < nl; i++) { bakken.push(bak(i)); bodem(i, bakken[i]); } }
+    stap('Schuif de lades in de kast', ['Vijs het smalle deel van de geleider op het midden van de ladezijkant. Klik de lade daarna in de kast.', 'Controleer of elke lade vlot loopt voor je de fronten plaatst.'], [30, 18]);
+    const s1 = st(); bakken.flat().forEach(x => x.track.push({ s: s1, off: [0, 0, half] }));
+    stap('Vijs de fronten vast', [`Begin onderaan en houd 3 mm tussen de fronten. Kartonnetjes van 3 mm zijn handig.`, `Vijs van binnenuit door de ladebak. Gebruik hier vijzen van ${FRONT.len} mm, langere komen door het front.`], [32, 14]);
+    const s2 = st();
+    for (let i = 0; i < nl; i++) {
+      const y = p + 1.5 + i * (hf + 3) + hf / 2, f = deel('Ladefront', [B - 3, hf, t], [0, y, zf + t / 2], { van: [0, 0, 1], lade: i, track: [{ s: s2, off: [0, 0, half] }] });
+      const g = deel('Greep', [Math.min(160, B / 3), 12, 24], [0, y, zf + t + 12], { van: [0, 0, 1.3], lade: i, soort: 'metaal', track: [{ s: s2, off: [0, 0, half] }] });
+      [-1, 1].forEach(a => [-1, 1].forEach(b => vijs(FRONT, [a * (bw / 2 - t - 50), yk(i) + b * bh * .28, zf - t], [0, 0, 1], { volg: f.id })));
+      bakken[i].push(f, g);
+    }
+    stappen.push({ titel: 'Schuif alles dicht en stel af', tekst: ['Controleer of de spleten overal gelijk zijn. Draai een front even los als je het moet verschuiven.'], kijk: [28, 16] });
+    bakken.flat().forEach(x => x.track.push({ s: st(), off: [0, 0, 0] }));
+    parts.filter(x => x.lade !== undefined).forEach(x => x.schuif = half);
+    hw(`Kogelgeleider ${L} mm (paar)`, nl); hw(BESL.naam + ' (geleiders)', nl * 12); hw('Greep', nl); hw(`Greepvijs M4 x ${Math.ceil((2 * t + 7) / 5) * 5}`, nl * 2);
+    vijzen.filter(v => v.naam === BESL.naam).forEach(v => v.teltniet = true);
+  }
+
+  stap('Zet de kast vast aan de muur', ['Gebruik twee hoekijzers, zodat de kast niet kan kantelen. Dat is zeker nodig als er kinderen in huis zijn of als de kast lades heeft.', 'Kies pluggen en vijzen die bij jouw muur passen.'], [150, 35]);
+  [-1, 1].forEach(s => { deel('Hoekijzer', [40, 3, 40], [s * B * .28, H + 1.5, -D / 2 + 20], { van: [0, 1, 0], soort: 'metaal' }); deel('Hoekijzer', [40, 40, 3], [s * B * .28, H + 23, -D / 2 + 1.5], { van: [0, 1, 0], soort: 'metaal', dubbel: true }); });
+  hw('Hoekijzer 40 x 40 mm', 2); hw('Vijs en plug voor jouw muur', 2); hw('Korte vijs voor het hoekijzer, max. ' + (t - 3) + ' mm', 4);
+
+  /* ---- lijsten ---- */
+  const zaag = {};
+  parts.filter(x => x.maat).forEach(x => { const k = x.naam.replace(/ (links|rechts)$/, '') + '|' + x.maat; (zaag[k] = zaag[k] || { naam: k.split('|')[0], maat: x.maat, L: x.L, W: x.W, T: x.T, n: 0 }).n++; });
+  const tel = {}; vijzen.filter(v => !v.teltniet).forEach(v => tel[v.naam] = (tel[v.naam] || 0) + 1);
+  const m2 = lijm.reduce((a, l) => a + l.vlak, 0) / 1e6, kg = parts.filter(x => x.maat).reduce((a, x) => a + x.L * x.W * x.T, 0) / 1e9 * M.rho;
+
+  /* doorbuiging bij 25 kg per meter plank, gelijk verdeeld */
+  if (n) { const b = 5 * .245 * iw ** 4 / (384 * M.E * (dpl * t ** 3 / 12)); if (b > iw / 200) let_op.push(`De planken zijn ${mm(iw)} mm lang en zakken met zware boeken naar schatting ${mm(b)} mm door. Kies een dikkere plaat of een smallere kast.`); }
+  if (n && (vakH - n * t) / (n + 1) < 150) let_op.push(`Er is maar ${mm((vakH - n * t) / (n + 1))} mm tussen de planken.`);
+  if (H / D > 5) let_op.push('De kast is hoog en ondiep. Zet ze zeker vast aan de muur.');
+  if (!M.lijm) let_op.push('Gewone houtlijm hecht niet op de melaminelaag. Deze kast wordt daarom enkel met vijzen gemaakt.');
+  return { P, boor: HOOFD.boor, parts, vijzen, lijm, stappen, let_op, beslag, zaag: Object.values(zaag).sort((a, b) => b.T - a.T || b.L * b.W - a.L * a.W), tel, gram: Math.ceil(m2 * 180 * 1.2 / 10) * 10, kg, vak: n ? (vakH - n * t) / (n + 1) : null };
+}
+
+/* ---- zaagplan: stroken op platen van 2440 x 1220, zaagsnede 4 mm ---- */
+const PLAAT = [2440, 1220], SNEDE = 4;
+function zaagplan(zaag) {
+  const uit = [];
+  [...new Set(zaag.map(z => z.T))].forEach(T => {
+    const st = zaag.filter(z => z.T === T).flatMap(z => Array.from({ length: z.n }, () => ({ naam: z.naam, l: z.L, w: z.W }))).sort((a, b) => b.w - a.w || b.l - a.l), platen = [];
+    st.forEach(s => {
+      for (let i = 0; ; i++) {
+        const q = platen[i] = platen[i] || { T, h: 0, rijen: [], st: [] };
+        let r = q.rijen.find(r => r.h >= s.w && r.x + s.l <= PLAAT[0]);
+        if (!r && q.h + s.w <= PLAAT[1]) { r = { y: q.h, h: s.w, x: 0 }; q.rijen.push(r); q.h += s.w + SNEDE; }
+        if (r) { q.st.push({ ...s, x: r.x, y: r.y }); r.x += s.l + SNEDE; break; }
+      }
+    });
+    uit.push(...platen);
+  });
+  return uit;
+}
